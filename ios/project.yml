@@ -10,6 +10,9 @@ targets:
     platform: iOS
     sources:
       - Sources/NinebotWireless
+    scheme:
+      gatherCoverageData: false
+      environmentVariables: {}
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ninebot.wireless
