@@ -339,12 +339,13 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     }
 
     private static func ascii(_ d: Data) -> String {
-        var s = ""
+        var bytes: [UInt8] = []
         for b in d {
             if b == 0 { break }
-            if b >= 0x20 && b < 0x7F { s.append(Character(UnicodeScalar(b)!)) } else { break }
+            guard b >= 0x20 && b < 0x7F else { break }
+            bytes.append(b)
         }
-        return s
+        return String(bytes: bytes, encoding: .ascii) ?? ""
     }
 
     // MARK: 请求挂载与超时
