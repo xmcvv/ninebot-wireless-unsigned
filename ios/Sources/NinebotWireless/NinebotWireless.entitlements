@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- App Store 上架需要 Apple 单独审批这个权限；个人开发者签名给真机用通常也能生效。
+         拿不到时，改用“系统设置里手动加入热点”的降级路径（App 会提示）。 -->
+    <key>com.apple.developer.networking.hotspotconfiguration</key>
+    <true/>
+</dict>
+</plist>
