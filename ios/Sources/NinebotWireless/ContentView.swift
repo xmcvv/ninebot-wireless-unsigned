@@ -31,6 +31,12 @@ final class AppModel: ObservableObject {
     @Published var backupState = "流程：连 16868 → 轮询 FTP 29421 → LIST /dev → 白名单节点下载"
     @Published var backupNodes: [FtpClient.Node] = []
     @Published var otaInfo = "（未选择 OTA 包）"
+    @Published var pkgSummary = "（未选包时不体检）"
+    @Published var pkgIsTFT = false
+    @Published var libStatus: [String: String] = [:]
+    @Published var themeInfo = ""
+    @Published var libBusy = false
+    @Published var otaArmed = false
     /// 侧载/未签名安装拿不到 hotspotconfiguration entitlement，自动加入会失败或异常 ⇒ 默认关闭，走系统手动加入
     @Published var allowAutoJoin = false
 
@@ -79,6 +85,7 @@ final class AppModel: ObservableObject {
             let shown = data.isEmpty ? "" : data.prefix(24).map { String(format: "%02x", $0) }.joined(separator: " ")
             self?.log(String(format: "← cmd=0x%02X idx=0x%02X len=%d %@", cmd, idx, data.count, shown))
         }
+        refreshLibrary()
         ble.onIdentity = { [weak self] ident in
             DispatchQueue.main.async {
                 self?.identityText = "SN \(ident.serial) ｜ 代号 \(ident.modelCode)（\(ident.modelName)）｜ "
@@ -200,17 +207,102 @@ final class AppModel: ObservableObject {
             defer { if got { url.stopAccessingSecurityScopedResource() } }
             do {
                 let d = try Data(contentsOf: url)
-                self.blobLock.lock(); self.otaBlob = d; self.blobLock.unlock()
-                let info = "\(url.lastPathComponent) ｜ \(d.count) B ｜ md5 \(OtaClient.md5(d))"
-                DispatchQueue.main.async { self.otaInfo = info }
-                self.log("已载入 " + info)
+                self.applyBlob(d, name: url.lastPathComponent)
             } catch { self.log("读文件失败 \(error.localizedDescription)") }
+        }
+    }
+
+    /// 统一入口：落 blob + 体检 + 更新界面
+    private func applyBlob(_ d: Data, name: String) {
+        blobLock.lock(); otaBlob = d; blobLock.unlock()
+        let info = PackageInspector.inspect(d)
+        let line = "\(name) ｜ \(d.count) B ｜ md5 \(info.md5)"
+        DispatchQueue.main.async {
+            self.otaInfo = line
+            self.pkgSummary = info.summary
+            self.pkgIsTFT = info.isTftOta
+        }
+        log("已载入 " + line)
+        log("包体检：\(info.kind) ｜ 版本 tag \(info.versionTag) ｜ 条目 \(info.entries.count)")
+        if !info.isTftOta {
+            log("⚠️ 这个包不是 D2X5+ZIP 的 TFT OTA 包，16868 通道会拒收（DIS 包要走 BLE IAP，本 App 不做）")
+        }
+    }
+
+    // MARK: 固件库
+    func refreshLibrary() {
+        var s: [String: String] = [:]
+        for item in FirmwareLibrary.catalog {
+            switch FirmwareLibrary.cacheState(item) {
+            case .missing: s[item.id] = "未下载"
+            case .cached(let p): s[item.id] = "已缓存 ✓ \(p)…"
+            case .mismatch(let p): s[item.id] = "缓存哈希不符（\(p)…），请重下"
+            }
+        }
+        DispatchQueue.main.async { self.libStatus = s }
+    }
+
+    func download(_ item: FirmwareItem) {
+        guard !libBusy else { log("上一个下载还没结束"); return }
+        libBusy = true
+        libStatus[item.id] = "下载中…"
+        io.async {
+            do {
+                let url = try FirmwareLibrary.download(item, progress: { self.log($0) })
+                self.log("落地：\(url.path)")
+                DispatchQueue.main.async { self.libStatus[item.id] = "已缓存 ✓" ; self.libBusy = false }
+                if !item.isTheme { self.loadCached(item) }
+            } catch {
+                self.log("下载失败：\(error.localizedDescription)")
+                DispatchQueue.main.async {
+                    self.libStatus[item.id] = "失败：\(error.localizedDescription)"
+                    self.libBusy = false
+                }
+            }
+        }
+    }
+
+    func loadCached(_ item: FirmwareItem) {
+        guard !item.isTheme else { inspectTheme(item); return }
+        io.async {
+            do {
+                let url = try FirmwareLibrary.localURL(item)
+                let d = try Data(contentsOf: url)
+                self.applyBlob(d, name: item.fileName)
+                DispatchQueue.main.async { self.libStatus[item.id] = "已载入烧写页" }
+            } catch {
+                self.log("读取缓存失败：\(error.localizedDescription)")
+            }
+        }
+    }
+
+    func inspectTheme(_ item: FirmwareItem) {
+        io.async {
+            guard let url = try? FirmwareLibrary.localURL(item),
+                  FileManager.default.fileExists(atPath: url.path) else {
+                self.log("主题包还没下载：先点「下载」")
+                return
+            }
+            let desc = PackageInspector.describeNTM(url)
+            self.log(desc)
+            DispatchQueue.main.async { self.themeInfo = desc }
         }
     }
 
     func startOta() {
         blobLock.lock(); let blob = otaBlob; blobLock.unlock()
         guard let blob else { log("先选 OTA 包"); return }
+        let info = PackageInspector.inspect(blob)
+        guard info.isTftOta else {
+            log("拒绝烧写：包格式 \(info.kind)。16868 只接受 D2X5+ZIP 的 TFT OTA 包；DIS 包请走 BLE IAP（本 App 未实现）")
+            return
+        }
+        guard otaArmed else {
+            log("两步确认未完成：先点「① 准备烧写」看体检，再点「② 确认烧写」")
+            return
+        }
+        otaArmed = false
+        log("开烧前体检：\(info.summary)")
         cancelled = false
         let mode = beginModes[max(0, min(beginModeIdx, beginModes.count - 1))]
         let win = Int(windowText) ?? 0
@@ -233,7 +325,23 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func stop() { cancelled = true; log("请求停止…") }
+    /// 两步确认：先 arm（看体检），再点确认才真的发 BEGIN
+    func armOta() {
+        let blob = { () -> Data? in
+            self.blobLock.lock(); defer { self.blobLock.unlock() }
+            return self.otaBlob
+        }()
+        guard let blob else { log("先选 OTA 包"); return }
+        let info = PackageInspector.inspect(blob)
+        guard info.isTftOta else {
+            log("不可烧写：\(info.kind)。16868 只接受 D2X5+ZIP 的 TFT OTA 包")
+            return
+        }
+        otaArmed = true
+        log("已待命：再点「确认烧写」才发 BEGIN。体检：版本 tag \(info.versionTag)，条目 \(info.entries.count)，md5 条目 \(info.md5EntryCount)")
+    }
+
+    func stop() { cancelled = true; otaArmed = false; log("请求停止…") }
 
     // MARK: 备份
     func prepBackup() {
@@ -299,14 +407,16 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 Picker("", selection: $tab) {
-                    Text("配对").tag(0); Text("烧写").tag(1); Text("备份").tag(2); Text("日志").tag(3)
+                    Text("配对").tag(0); Text("固件库").tag(1); Text("烧写").tag(2)
+                    Text("备份").tag(3); Text("日志").tag(4)
                 }.pickerStyle(.segmented)
 
                 Group {
                     switch tab {
                     case 0: pairPage
-                    case 1: otaPage
-                    case 2: backupPage
+                    case 1: libraryPage
+                    case 2: otaPage
+                    case 3: backupPage
                     default: logPage
                     }
                 }
@@ -362,10 +472,54 @@ struct ContentView: View {
         }
     }
 
+
+    // MARK: 固件库（内置 MIUI 系固件/主题，来自第三方仓库）
+    private var libraryPage: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("来源：\(FirmwareLibrary.sourceRepo)").font(.caption2).foregroundColor(.secondary)
+                Text(FirmwareLibrary.sourceNote).font(.caption2).foregroundColor(.secondary)
+                Text("固件在 App 里只做「下载→SHA-256 校验→缓存」，不打包进 App；缓存位于 Documents/FirmwareCache。")
+                    .font(.caption2).foregroundColor(.secondary)
+                Button("刷新缓存状态") { m.refreshLibrary() }.buttonStyle(.bordered)
+
+                ForEach(FirmwareLibrary.catalog) { item in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(item.title).font(.subheadline).bold()
+                        Text(item.note).font(.caption2).foregroundColor(.secondary)
+                        Text("\(item.bytes) B ｜ sha256 \(item.sha256.prefix(16))…").font(.caption2)
+                            .foregroundColor(.secondary)
+                        Text(m.libStatus[item.id] ?? "未下载").font(.caption2)
+                            .foregroundColor(.secondary)
+                        HStack {
+                            Button("下载/校验") { m.download(item) }.buttonStyle(.bordered)
+                                .disabled(m.libBusy)
+                            if item.isTheme {
+                                Button("查看主题信息") { m.inspectTheme(item) }.buttonStyle(.bordered)
+                            } else {
+                                Button("载入到烧写页") { m.loadCached(item) }.buttonStyle(.borderedProminent)
+                            }
+                        }
+                    }
+                    Divider()
+                }
+
+                if !m.themeInfo.isEmpty {
+                    Text(m.themeInfo).font(.system(.caption, design: .monospaced))
+                }
+                Text("说明：这两个 .bin 是 D2X5+ZIP 的 TFT OTA 包（包内 4 个 nuttx_* 镜像 + md5 一一对应），只能走 16868；"
+                     + "主题 .ntm 的上传本 App 不做（0x76 皮肤写半写即残，需整片离线回滚兜底）。")
+                    .font(.footnote).foregroundColor(.secondary)
+            }
+        }
+    }
+
     // MARK: 烧写
     private var otaPage: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(m.otaInfo).font(.footnote)
+            Text(m.pkgSummary).font(.system(.caption2, design: .monospaced))
+                .foregroundColor(m.pkgIsTFT ? .secondary : .red)
             Button("选择 OTA / TFT 固件包") { showPicker = true }
                 .fileImporter(isPresented: $showPicker, allowedContentTypes: [.zip, .data]) { r in
                     if case .success(let u) = r { m.loadOta(u) }
@@ -381,7 +535,11 @@ struct ContentView: View {
             Toggle("发送 VERIFY（校验）", isOn: $m.verify).font(.footnote)
             Toggle("校验后发 RESET(0x0A) 触发刷写", isOn: $m.doReset).font(.footnote)
             HStack {
-                Button("开始烧写") { m.startOta() }.buttonStyle(.borderedProminent)
+                if m.otaArmed {
+                    Button("② 确认烧写（不可中断）") { m.startOta() }.buttonStyle(.borderedProminent)
+                } else {
+                    Button("① 准备烧写（先看体检）") { m.armOta() }.buttonStyle(.borderedProminent)
+                }
                 Button("停止") { m.stop() }
             }
             ProgressView(value: m.otaPct)
