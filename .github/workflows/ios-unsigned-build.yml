@@ -9,6 +9,10 @@ on:
       - "ios/**"
       - ".github/workflows/ios-unsigned-build.yml"
 
+concurrency:
+  group: ios-unsigned
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: macos-26
