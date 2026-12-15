@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>zh_CN</string>
     <key>CFBundleDisplayName</key>
     <string>九号无线工具</string>
     <key>CFBundleExecutable</key>
@@ -32,8 +34,6 @@
     <string>需要蓝牙读取仪表热点的 SSID 与口令（配对用）。</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>需要连接仪表热点（192.168.1.1）进行无线 OTA 与备份。</string>
-    <key>NSBonjourServices</key>
-    <array/>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsLocalNetworking</key>
