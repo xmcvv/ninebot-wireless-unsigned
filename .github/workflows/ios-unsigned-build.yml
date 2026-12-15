@@ -69,6 +69,9 @@ jobs:
           # 图标走 Info.plist 的 CFBundleIcons，不经 actool：把 png 摊到 bundle 根
           if [ -d "$APP/Resources/Icons" ]; then cp "$APP/Resources/Icons/"*.png "$APP/"; fi
           # Info.plist 转 binary（车屏管家那份能装的包就是 binary plist）
+          cp assets/Assets.car "$APP/Assets.car"
+          cp assets/AppIcon60x60@2x.png "$APP/"
+          cp assets/AppIcon76x76@2x~ipad.png "$APP/"
           plutil -convert binary1 "$APP/Info.plist"
           plutil -p "$APP/Info.plist" | head -5
           ls "$APP" | head -20
