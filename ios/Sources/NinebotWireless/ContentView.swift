@@ -1,12 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-@main
-struct NinebotWirelessApp: App {
-    var body: some Scene {
-        WindowGroup { ContentView() }
-    }
-}
+// 入口改为 UIKit 生命周期（见 AppMain.swift：AppDelegate + SceneDelegate + UIHostingController）
 
 /// 界面 + 流程编排。所有对外回调都要回到主线程再改 @Published。
 final class AppModel: ObservableObject {
