@@ -105,7 +105,7 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     }
     private var pending: Pending?
     private struct Pending {
-        let match: (UInt8, UInt8) -> Bool
+        let match: (UInt8, UInt8, Data) -> Bool
         let done: (Result<Reply, Failure>) -> Void
         let work: DispatchWorkItem
     }
@@ -245,7 +245,7 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             completion(.failure(BleClient.Failure(message: "上一条请求还没结束")))
             return
         }
-        arm(match: { cmd, replyIdx in cmd == 0x04 && replyIdx == idx },
+        arm(match: { cmd, replyIdx, _ in cmd == 0x04 && replyIdx == idx },
             timeout: timeout, tag: String(format: "读 idx=0x%02X len=%d", idx, len),
             completion: { r in
                 switch r {
@@ -259,6 +259,7 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     /// 通用请求：发一条帧，等"回帧 cmd == 发出去的 cmd"（IAP 与皮肤通道都这样回；
     /// 回帧第 6 字节 = status，IAP 的 data[0..4] 是已确认包号）
     func request(cmd: UInt8, idx: UInt8, data: Data = Data(), timeout: TimeInterval = 4,
+                 minAckIndex: Int? = nil,
                  completion: @escaping (Result<Reply, Failure>) -> Void) {
         guard isReady else {
             completion(.failure(BleClient.Failure(message: "未就绪：写特征或 6E400003 订阅未完成")))
@@ -268,7 +269,16 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             completion(.failure(BleClient.Failure(message: "上一条请求还没结束")))
             return
         }
-        arm(match: { replyCmd, _ in replyCmd == cmd },
+        // 对齐 Java `isMatchingIapAck`：status!=0 或 data 不足 4 字节时一律接受；
+        // 否则要求 data[0..4](LE) >= minAckIndex，避免吃掉上一窗残留的旧 ACK
+        arm(match: { replyCmd, replyIdx, d in
+            guard replyCmd == cmd else { return false }
+            guard let minIdx = minAckIndex, replyIdx == 0, d.count >= 4 else { return true }
+            let a = [UInt8](d)
+            let acked = Int(Int32(bitPattern: UInt32(a[0]) | (UInt32(a[1]) << 8)
+                                  | (UInt32(a[2]) << 16) | (UInt32(a[3]) << 24)))
+            return acked >= minIdx
+        },
             timeout: timeout, tag: String(format: "cmd=0x%02X idx=0x%02X", cmd, idx),
             completion: completion)
         enqueue(Self.frame(cmd: cmd, idx: idx, data: data))
@@ -284,7 +294,7 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             completion(.failure(BleClient.Failure(message: "上一条请求还没结束")))
             return
         }
-        arm(match: { cmd, _ in cmd == 0x5B }, timeout: timeout, tag: "身份读取 0x5B",
+        arm(match: { cmd, _, _ in cmd == 0x5B }, timeout: timeout, tag: "身份读取 0x5B",
             completion: { r in
                 switch r {
                 case .failure(let f): completion(.failure(f))
@@ -367,7 +377,7 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     }
 
     // MARK: 请求挂载与超时
-    private func arm(match: @escaping (UInt8, UInt8) -> Bool, timeout: TimeInterval, tag: String,
+    private func arm(match: @escaping (UInt8, UInt8, Data) -> Bool, timeout: TimeInterval, tag: String,
                      completion: @escaping (Result<Reply, Failure>) -> Void) {
         let work = DispatchWorkItem { [weak self] in
             guard let self, let p = self.pending else { return }
@@ -607,7 +617,7 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         let cmd = f[5], idx = f[6]
         let data = ln > 0 ? Data(f[7..<(7 + ln)]) : Data()
         onReply?(cmd, idx, data)
-        if let p = pending, p.match(cmd, idx) {
+        if let p = pending, p.match(cmd, idx, data) {
             pending = nil
             p.work.cancel()
             p.done(.success(Reply(idx: idx, data: data)))
