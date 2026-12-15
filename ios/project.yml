@@ -10,8 +10,6 @@ targets:
     platform: iOS
     sources:
       - Sources/NinebotWireless
-      - path: Resources
-        type: folder
     scheme:
       gatherCoverageData: false
       environmentVariables: {}
