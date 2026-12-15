@@ -45,7 +45,7 @@ final class AppModel: ObservableObject {
     @Published var themeRid = "0x25F"
     @Published var themeVer = "0x050F"
     @Published var themeState = "主题包上传（0x76/0x77/0x78/0x8B）需先整片备份背面资源片"
-    @Published var iapState = "BLE IAP：DIS→0x01，TFT→0x23；先 probe 再刷
+    @Published var iapState = "BLE IAP：DIS→0x01，TFT→0x23；先 probe 再刷"
     /// 侧载/未签名安装拿不到 hotspotconfiguration entitlement，自动加入会失败或异常 ⇒ 默认关闭，走系统手动加入
     @Published var allowAutoJoin = false
 
