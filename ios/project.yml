@@ -22,7 +22,6 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         INFOPLIST_FILE: Sources/NinebotWireless/Info.plist
         CODE_SIGN_ENTITLEMENTS: Sources/NinebotWireless/NinebotWireless.entitlements
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         DEVELOPMENT_TEAM: ""            # 填自己的 Apple Team ID 才能真机签名

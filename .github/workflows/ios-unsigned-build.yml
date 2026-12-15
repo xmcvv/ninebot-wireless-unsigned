@@ -60,6 +60,9 @@ jobs:
         run: |
           APP="build/Build/Products/Release-iphoneos/NinebotWireless.app"
           test -d "$APP"
+          # 图标走 Info.plist 的 CFBundleIcons，不经 actool：把 png 摊到 bundle 根
+          if [ -d "$APP/Resources/Icons" ]; then cp "$APP/Resources/Icons/"*.png "$APP/"; fi
+          ls "$APP" | head -20
           mkdir -p out/Payload
           cp -R "$APP" out/Payload/
           cd out && zip -qry NinebotWireless-unsigned.ipa Payload
