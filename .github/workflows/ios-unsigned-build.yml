@@ -28,6 +28,12 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Crypto vectors test
+        working-directory: ios
+        run: |
+          swiftc -O Sources/NinebotWireless/NinebotCrypto.swift _tests/crypto_test.swift -o /tmp/cryptotest
+          /tmp/cryptotest _tests/crypto_vectors.json
+
       - name: Generate Xcode project
         working-directory: ios
         run: |
