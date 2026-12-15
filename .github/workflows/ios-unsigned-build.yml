@@ -51,7 +51,7 @@ jobs:
             DEVELOPMENT_TEAM="" \
             ENABLE_BITCODE=NO \
             ONLY_ACTIVE_ARCH=NO \
-            MARKETING_VERSION="1.3" \
+            MARKETING_VERSION="1.4" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             build | tee ../xcodebuild.log
 
