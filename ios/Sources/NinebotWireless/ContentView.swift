@@ -37,6 +37,15 @@ final class AppModel: ObservableObject {
     @Published var themeInfo = ""
     @Published var libBusy = false
     @Published var otaArmed = false
+    /// 0 = WiFi 16868，1 = BLE IAP（DIS 0x01 / TFT 0x23）
+    @Published var flashMode = 0
+    @Published var loadedKind: FwKind?
+    @Published var loadedBoard: UInt8?
+    @Published var bundledStatus: [String: String] = [:]
+    @Published var themeRid = "0x25F"
+    @Published var themeVer = "0x050F"
+    @Published var themeState = "主题包上传（0x76/0x77/0x78/0x8B）需先整片备份背面资源片"
+    @Published var iapState = "BLE IAP：DIS→0x01，TFT→0x23；先 probe 再刷
     /// 侧载/未签名安装拿不到 hotspotconfiguration entitlement，自动加入会失败或异常 ⇒ 默认关闭，走系统手动加入
     @Published var allowAutoJoin = false
 
@@ -86,6 +95,7 @@ final class AppModel: ObservableObject {
             self?.log(String(format: "← cmd=0x%02X idx=0x%02X len=%d %@", cmd, idx, data.count, shown))
         }
         refreshLibrary()
+        refreshBundled()
         ble.onIdentity = { [weak self] ident in
             DispatchQueue.main.async {
                 self?.identityText = "SN \(ident.serial) ｜ 代号 \(ident.modelCode)（\(ident.modelName)）｜ "
@@ -289,6 +299,101 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: 内置固件（打包在 App 里）
+    func loadBundled(_ item: BundledFirmware) {
+        io.async {
+            do {
+                let l = try FirmwareBundle.load(item)
+                self.applyBlob(l.data, name: item.name)
+                let sha = l.sha256OK ? "sha256 ✓" : "sha256 ✗（与内置清单不符，别刷）"
+                self.log("\(item.name)：\(l.data.count) B，\(sha)")
+                DispatchQueue.main.async {
+                    self.loadedKind = item.kind
+                    self.loadedBoard = item.board
+                    self.bundledStatus[item.id] = (l.sha256OK ? "已载入 ✓ " : "哈希不符 ✗ ") + "\(l.data.count) B"
+                    if item.kind == .theme { self.themeState = "已载入主题包 \(item.name)" }
+                }
+            } catch {
+                self.log("内置固件载入失败：\(error.localizedDescription)")
+                DispatchQueue.main.async { self.bundledStatus[item.id] = "载入失败：\(error.localizedDescription)" }
+            }
+        }
+    }
+
+    func refreshBundled() {
+        var s: [String: String] = [:]
+        for it in FirmwareBundle.items {
+            if let u = FirmwareBundle.url(it), FileManager.default.fileExists(atPath: u.path) {
+                s[it.id] = "内置 ✓ \(it.bytes) B"
+            } else {
+                s[it.id] = "❌ App 包里没有"
+            }
+        }
+        DispatchQueue.main.async { self.bundledStatus = s }
+    }
+
+    // MARK: BLE IAP 刷写（DIS 0x01 / TFT 0x23）
+    func armIap() {
+        guard let blob = currentBlob() else { log("先载入一个包"); return }
+        let board = loadedBoard ?? (pkgIsTFT ? 0x23 : 0x01)
+        guard let kind = loadedKind else {
+            log("未知包类型：请从「固件库」载入内置包，或在烧写页手动指定目标板")
+            return
+        }
+        log("待命：\(kind.title) → 0x\(String(format: "%02X", board))，\(blob.count) B；再点「确认 IAP 刷写」")
+        otaArmed = true
+    }
+
+    func startIap() {
+        guard let blob = currentBlob() else { log("先载入包"); return }
+        guard let kind = loadedKind else { log("未知包类型（从固件库载入内置包）"); return }
+        let board = loadedBoard ?? (kind == .tft ? 0x23 : 0x01)
+        guard kind != .theme else { log("主题包走「上传主题」，不要走 IAP"); return }
+        guard ble.isReady else { log("蓝牙未就绪（先完成连接 + 6E400003 订阅）"); return }
+        guard otaArmed else { log("两步确认未完成：先点「准备」"); return }
+        otaArmed = false
+        let beginMD5 = (board == 0x23)      // TFT 用 size+md5；DIS 也可切 legacy
+        iapState = "IAP 准备中…"
+        Flasher.iap(data: blob, board: board, ble: ble,
+                    options: Flasher.IapOptions(beginWithMD5: beginMD5),
+                    log: { self.log($0) },
+                    progress: { i, t in
+                        DispatchQueue.main.async { self.otaPct = t > 0 ? Double(i) / Double(t) : 0; self.iapState = "IAP \(i)/\(t) 包" }
+                    },
+                    done: { ok, msg in
+                        DispatchQueue.main.async { self.iapState = (ok ? "✅ " : "❌ ") + msg }
+                        self.log((ok ? "IAP 完成：" : "IAP 失败：") + msg)
+                    })
+    }
+
+    // MARK: 主题包上传（0x76/0x77/0x78/0x8B）
+    func uploadTheme() {
+        guard let blob = currentBlob() else { log("先载入主题包（固件库 → EVA 战术蜂窝）"); return }
+        guard ble.isReady else { log("蓝牙未就绪"); return }
+        guard let rid = UInt32(themeRid.replacingOccurrences(of: "0x", with: ""), radix: 16),
+              let ver = UInt16(themeVer.replacingOccurrences(of: "0x", with: ""), radix: 16) else {
+            log("res_id / res_ver 必须是十六进制（例：0x25F / 0x050F）")
+            return
+        }
+        let opts = Flasher.ThemeOptions(resType: 0x03, resID: rid, resVer: ver)
+        log("主题上传：id=0x\(String(format: "%X", rid)) ver=0x\(String(format: "%X", ver))，\(blob.count) B")
+        themeState = "上传中…"
+        Flasher.theme(data: blob, ble: ble, options: opts,
+                      log: { self.log($0) },
+                      progress: { i, t in
+                          DispatchQueue.main.async { self.otaPct = t > 0 ? Double(i) / Double(t) : 0; self.themeState = "主题 \(i)/\(t) 包" }
+                      },
+                      done: { ok, msg in
+                          DispatchQueue.main.async { self.themeState = (ok ? "✅ " : "❌ ") + msg }
+                          self.log((ok ? "主题完成：" : "主题失败：") + msg)
+                      })
+    }
+
+    private func currentBlob() -> Data? {
+        blobLock.lock(); defer { blobLock.unlock() }
+        return otaBlob
+    }
+
     func startOta() {
         blobLock.lock(); let blob = otaBlob; blobLock.unlock()
         guard let blob else { log("先选 OTA 包"); return }
@@ -477,6 +582,25 @@ struct ContentView: View {
     private var libraryPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
+                Text("内置 MzMAX 固件（打在 App 包里，离线可用）").font(.subheadline).bold()
+                ForEach(FirmwareBundle.items) { item in
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack {
+                            Text(item.name).font(.footnote).bold()
+                            Text(item.kind.title).font(.caption2)
+                                .padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(Color.secondary.opacity(0.15)).cornerRadius(4)
+                            if let b = item.board { Text(String(format: "0x%02X", b)).font(.caption2) }
+                        }
+                        Text(item.note).font(.caption2).foregroundColor(.secondary)
+                        Text(m.bundledStatus[item.id] ?? "内置").font(.caption2)
+                            .foregroundColor(.secondary)
+                        Button(item.kind == .theme ? "载入主题包" : "载入到烧写页") { m.loadBundled(item) }
+                            .buttonStyle(.bordered)
+                    }
+                    Divider()
+                }
+                Button("刷新内置状态") { m.refreshBundled() }.buttonStyle(.bordered)
                 Text("来源：\(FirmwareLibrary.sourceRepo)").font(.caption2).foregroundColor(.secondary)
                 Text(FirmwareLibrary.sourceNote).font(.caption2).foregroundColor(.secondary)
                 Text("固件在 App 里只做「下载→SHA-256 校验→缓存」，不打包进 App；缓存位于 Documents/FirmwareCache。")
@@ -516,39 +640,71 @@ struct ContentView: View {
 
     // MARK: 烧写
     private var otaPage: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(m.otaInfo).font(.footnote)
-            Text(m.pkgSummary).font(.system(.caption2, design: .monospaced))
-                .foregroundColor(m.pkgIsTFT ? .secondary : .red)
-            Button("选择 OTA / TFT 固件包") { showPicker = true }
-                .fileImporter(isPresented: $showPicker, allowedContentTypes: [.zip, .data]) { r in
-                    if case .success(let u) = r { m.loadOta(u) }
-                }
-            Picker("BEGIN 形体", selection: $m.beginModeIdx) {
-                Text("legacy(4B)").tag(0); Text("v3(长度+MD5)").tag(1)
-            }.pickerStyle(.segmented).font(.footnote)
-            HStack {
-                Text("窗口包数(0=自动)").font(.footnote)
-                TextField("0", text: $m.windowText).textFieldStyle(.roundedBorder)
-                    .keyboardType(.numberPad).frame(width: 70)
-            }
-            Toggle("发送 VERIFY（校验）", isOn: $m.verify).font(.footnote)
-            Toggle("校验后发 RESET(0x0A) 触发刷写", isOn: $m.doReset).font(.footnote)
-            HStack {
-                if m.otaArmed {
-                    Button("② 确认烧写（不可中断）") { m.startOta() }.buttonStyle(.borderedProminent)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(m.otaInfo).font(.footnote)
+                Text(m.pkgSummary).font(.system(.caption2, design: .monospaced))
+                    .foregroundColor(m.pkgIsTFT ? .secondary : .red)
+
+                Button("选择本机固件/主题文件") { showPicker = true }
+                    .fileImporter(isPresented: $showPicker, allowedContentTypes: [.zip, .data]) { r in
+                        if case .success(let u) = r { m.loadOta(u) }
+                    }
+
+                Picker("刷写方式", selection: $m.flashMode) {
+                    Text("WiFi 16868").tag(0); Text("BLE IAP").tag(1)
+                }.pickerStyle(.segmented)
+
+                if m.flashMode == 0 {
+                    Picker("BEGIN 形体", selection: $m.beginModeIdx) {
+                        Text("legacy(4B)").tag(0); Text("v3(长度+MD5)").tag(1)
+                    }.pickerStyle(.segmented).font(.footnote)
+                    HStack {
+                        Text("窗口包数(0=自动)").font(.footnote)
+                        TextField("0", text: $m.windowText).textFieldStyle(.roundedBorder)
+                            .keyboardType(.numberPad).frame(width: 70)
+                    }
+                    Toggle("发送 VERIFY（校验）", isOn: $m.verify).font(.footnote)
+                    Toggle("校验后发 RESET(0x0A) 触发刷写", isOn: $m.doReset).font(.footnote)
+                    HStack {
+                        if m.otaArmed {
+                            Button("② 确认烧写（不可中断）") { m.startOta() }.buttonStyle(.borderedProminent)
+                        } else {
+                            Button("① 准备烧写（先看体检）") { m.armOta() }.buttonStyle(.borderedProminent)
+                        }
+                        Button("停止") { m.stop() }
+                    }
+                    Text(m.otaState).font(.footnote)
+                    Text("目标 \(DeviceNet.host):\(OtaClient.port)")
+                        .font(.caption2).foregroundColor(.secondary)
                 } else {
-                    Button("① 准备烧写（先看体检）") { m.armOta() }.buttonStyle(.borderedProminent)
+                    Text("目标板：\(m.loadedBoard.map { String(format: "0x%02X", $0) } ?? "（未知，先载入内置包）")"
+                         + (m.loadedKind == .theme ? " ｜ 主题包别走 IAP" : ""))
+                        .font(.caption).foregroundColor(.secondary)
+                    HStack {
+                        if m.otaArmed {
+                            Button("② 确认 IAP 刷写") { m.startIap() }.buttonStyle(.borderedProminent)
+                        } else {
+                            Button("① 准备 IAP（看目标板）") { m.armIap() }.buttonStyle(.borderedProminent)
+                        }
+                        Button("0x0A 退出 IAP") { m.ble.send(cmd: 0x0A, idx: 0) }
+                    }
+                    Text(m.iapState).font(.footnote)
                 }
-                Button("停止") { m.stop() }
+
+                Divider()
+                Text("主题包上传（0x76→0x77→0x78→0x8B，落背面资源片）").font(.footnote).bold()
+                HStack {
+                    TextField("res_id 如 0x25F", text: $m.themeRid).textFieldStyle(.roundedBorder)
+                    TextField("res_ver 如 0x50F", text: $m.themeVer).textFieldStyle(.roundedBorder)
+                }.font(.footnote)
+                Button("上传主题包（会先 truncate 目标 .rfs，务必已备份背面片）") { m.uploadTheme() }
+                    .buttonStyle(.bordered)
+                Text(m.themeState).font(.caption2).foregroundColor(.secondary)
+
+                ProgressView(value: m.otaPct)
+                Spacer()
             }
-            ProgressView(value: m.otaPct)
-            Text(m.otaState).font(.footnote)
-            Text("窗口填 0 = 用 BEGIN 应答里的 window；填 1 = 逐包应答且包号 0..255 轮转（与本项目 PC 端实测口径一致）")
-                .font(.caption2).foregroundColor(.secondary)
-            Text("目标 \(DeviceNet.host):\(OtaClient.port)")
-                .font(.caption2).foregroundColor(.secondary)
-            Spacer()
         }
     }
 

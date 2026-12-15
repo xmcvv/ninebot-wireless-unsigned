@@ -256,6 +256,24 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         send(cmd: 0x01, idx: idx, data: Data([len]))
     }
 
+    /// 通用请求：发一条帧，等"回帧 cmd == 发出去的 cmd"（IAP 与皮肤通道都这样回；
+    /// 回帧第 6 字节 = status，IAP 的 data[0..4] 是已确认包号）
+    func request(cmd: UInt8, idx: UInt8, data: Data = Data(), timeout: TimeInterval = 4,
+                 completion: @escaping (Result<Reply, Failure>) -> Void) {
+        guard isReady else {
+            completion(.failure(BleClient.Failure(message: "未就绪：写特征或 6E400003 订阅未完成")))
+            return
+        }
+        guard pending == nil else {
+            completion(.failure(BleClient.Failure(message: "上一条请求还没结束")))
+            return
+        }
+        arm(match: { replyCmd, _ in replyCmd == cmd },
+            timeout: timeout, tag: String(format: "cmd=0x%02X idx=0x%02X", cmd, idx),
+            completion: completion)
+        enqueue(Self.frame(cmd: cmd, idx: idx, data: data))
+    }
+
     /// 身份读取：`cmd=0x5B idx=0`（明文，实测本机可用）
     func identify(timeout: TimeInterval = 2.0, completion: @escaping (Result<Identity, Failure>) -> Void) {
         guard isReady else {
