@@ -26,7 +26,7 @@ final class Flasher {
     private struct Chunk { let offset: Int; let length: Int }
 
     /// DIS 分包计划：按 4 KB 扇区边界切，不跨扇区（对齐 `planDisChunks`）
-    static func planDisChunks(_ total: Int) -> [Chunk] {
+    private static func planDisChunks(_ total: Int) -> [Chunk] {
         var out: [Chunk] = []
         var off = 0
         while off < total {
