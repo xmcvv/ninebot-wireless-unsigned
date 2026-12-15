@@ -10,12 +10,14 @@ targets:
     platform: iOS
     sources:
       - Sources/NinebotWireless
+      - path: Firmware
+        type: folder
     scheme:
       gatherCoverageData: false
       environmentVariables: {}
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.xmcv.probe4
+        PRODUCT_BUNDLE_IDENTIFIER: com.xmcv.nbwireless
         MARKETING_VERSION: "1.4"
         CURRENT_PROJECT_VERSION: "1"
         INFOPLIST_FILE: Sources/NinebotWireless/Info.plist

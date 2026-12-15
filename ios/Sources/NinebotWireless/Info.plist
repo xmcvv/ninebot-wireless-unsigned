@@ -20,6 +20,8 @@
             <string>AppIcon</string>
         </dict>
     </dict>
+    <key>LSMinimumSystemVersion</key>
+    <string>15.0</string>
     <key>CFBundleSignature</key>
     <string>????</string>
     <key>UIRequiresFullScreen</key>
