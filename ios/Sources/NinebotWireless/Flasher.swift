@@ -65,7 +65,7 @@ final class Flasher {
         if options.beginWithMD5 { begin.append(contentsOf: OtaClient.md5Data(data)) }
         log("0x07 BEGIN（\(options.beginWithMD5 ? "size+md5" : "legacy 4B")）…")
 
-        ble.request(cmd: 0x07, idx: 0, data: begin, timeout: 8) { r in
+        ble.request(cmd: 0x07, idx: 0, data: begin, dst: board, initial: false, timeout: 8) { r in
             switch r {
             case .failure(let f):
                 done(false, "BEGIN 无应答：\(f.message)")
@@ -117,7 +117,7 @@ final class Flasher {
                     : (per > 0 ? UInt8(i % per) : 0)
 
                 if !needAck {
-                    ble.send(cmd: 0x08, idx: idxField, data: blk)
+                    ble.send(cmd: 0x08, idx: idxField, data: blk, dst: board)
                     i += 1
                     if i % 256 == 0 { progress(i, total) }
                     DispatchQueue.main.asyncAfter(deadline: .now() + options.tftPacketGap) { step() }
@@ -125,7 +125,7 @@ final class Flasher {
                 }
 
                 let minAck = (newProtocol && per > 0) ? max(0, i - per + 1) : i
-                ble.request(cmd: 0x08, idx: idxField, data: blk, timeout: options.ackTimeout, minAckIndex: minAck) { r in
+                ble.request(cmd: 0x08, idx: idxField, data: blk, dst: board, initial: false, timeout: options.ackTimeout, minAckIndex: minAck) { r in
                     switch r {
                     case .failure(let f):
                         done(false, "TFT 包 \(i) 等 ACK 超时：\(f.message)")
@@ -173,7 +173,7 @@ final class Flasher {
                     blk.append(Data(count: chunk - blk.count))
                 }
                 let idxField = UInt8(i & 0xFF)
-                ble.request(cmd: 0x08, idx: idxField, data: blk, timeout: options.ackTimeout) { r in
+                ble.request(cmd: 0x08, idx: idxField, data: blk, dst: board, initial: false, timeout: options.ackTimeout) { r in
                     switch r {
                     case .failure(let f):
                         done(false, "DIS 包 \(i) 等 ACK 超时：\(f.message)")
@@ -207,7 +207,7 @@ final class Flasher {
             v.append(contentsOf: [UInt8(inv & 0xFF), UInt8((inv >> 8) & 0xFF),
                                  UInt8((inv >> 16) & 0xFF), UInt8((inv >> 24) & 0xFF)])
             log(String(format: "0x09 CRC = 0x%08X", inv))
-            ble.request(cmd: 0x09, idx: 0, data: v, timeout: 20) { r in
+            ble.request(cmd: 0x09, idx: 0, data: v, dst: board, initial: false, timeout: 20) { r in
                 switch r {
                 case .failure(let f):
                     done(false, "CRC 无应答：\(f.message)")
@@ -218,7 +218,7 @@ final class Flasher {
                     }
                     log("CRC 通过")
                     if options.resetAfter {
-                        ble.send(cmd: 0x0A, idx: 0)
+                        ble.send(cmd: 0x0A, idx: 0, dst: board)
                         log("已发 0x0A RESET（等待 \(options.resetSettle) s 稳定）")
                         DispatchQueue.main.asyncAfter(deadline: .now() + options.resetSettle) {
                             done(true, "\(total) 包 + CRC 通过 + RESET")
@@ -253,7 +253,7 @@ final class Flasher {
         head.append(contentsOf: OtaClient.md5Data(data))
         log("0x76 文件信息 \(head.count) B（type=0x\(String(format: "%02X", options.resType)) id=0x\(String(format: "%X", options.resID)) ver=0x\(String(format: "%X", options.resVer))）")
 
-        ble.request(cmd: 0x76, idx: 0x01, data: head, timeout: 8) { r in
+        ble.request(cmd: 0x76, idx: 0x01, data: head, initial: false, timeout: 8) { r in
             switch r {
             case .failure(let f):
                 done(false, "0x76 无应答：\(f.message)")
@@ -268,7 +268,7 @@ final class Flasher {
                     if i >= total { apply(); return }
                     let off = i * chunk
                     let blk = data.subdata(in: off..<min(off + chunk, data.count))
-                    ble.request(cmd: 0x77, idx: UInt8(i & 0xFF), data: blk, timeout: 5) { rr in
+                    ble.request(cmd: 0x77, idx: UInt8(i & 0xFF), data: blk, initial: false, timeout: 5) { rr in
                         switch rr {
                         case .failure(let f): done(false, "0x77 包 \(i) 超时：\(f.message)")
                         case .success(let rp):
@@ -282,13 +282,13 @@ final class Flasher {
 
                 func apply() {
                     log("0x78 整包校验 → 0x8B 应用")
-                    ble.request(cmd: 0x78, idx: 0x00, data: options.crcPayload, timeout: 6) { rr in
+                    ble.request(cmd: 0x78, idx: 0x00, data: options.crcPayload, initial: false, timeout: 6) { rr in
                         if case .failure(let f) = rr { log("0x78 无应答（继续尝试 0x8B）：\(f.message)") }
                         var ap = Data()
                         ap.append(contentsOf: [UInt8(options.resID & 0xFF), UInt8((options.resID >> 8) & 0xFF),
                                                UInt8((options.resID >> 16) & 0xFF), UInt8((options.resID >> 24) & 0xFF)])
                         ap.append(contentsOf: [UInt8(options.resVer & 0xFF), UInt8((options.resVer >> 8) & 0xFF)])
-                        ble.request(cmd: 0x8B, idx: 0x01, data: ap, timeout: 8) { r3 in
+                        ble.request(cmd: 0x8B, idx: 0x01, data: ap, initial: false, timeout: 8) { r3 in
                             switch r3 {
                             case .failure(let f): done(false, "0x8B 无应答：\(f.message)")
                             case .success(let rp):

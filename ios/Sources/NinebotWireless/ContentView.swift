@@ -16,6 +16,8 @@ final class AppModel: ObservableObject {
     @Published var scanning = false
     @Published var devices: [BleClient.Dev] = []
     @Published var identityText = "未识别（连上后自动读 0x5B）"
+    @Published var blePassword = ""
+    @Published var bleAuthed = false
     @Published var apSSID = ""
     @Published var apPass = ""
     @Published var apIP = OtaClient.defaultHost
@@ -81,13 +83,14 @@ final class AppModel: ObservableObject {
         ble.onDisconnected = { [weak self] why in
             DispatchQueue.main.async {
                 self?.bleConnected = false; self?.linkReady = false
+                self?.bleAuthed = false
                 self?.status = "蓝牙：已断开（\(why)）"
             }
         }
         ble.onIncompatible = { [weak self] why in
             DispatchQueue.main.async {
                 self?.devices = []; self?.status = "蓝牙：目标不兼容（\(why)）"
-                self?.linkReady = false
+                self?.linkReady = false; self?.bleAuthed = false
             }
         }
         ble.onReply = { [weak self] cmd, idx, data in
@@ -125,6 +128,48 @@ final class AppModel: ObservableObject {
     }
 
     /// 自动身份识别（连上就做）：同时兼作"明文通道可用性"探针
+    /// Encryption2 认证：16 位 BLE 密码（仪表配对时设的密码）
+    func authenticateBle() {
+        guard ble.isReady else { log("蓝牙未就绪，先连接并等 6E4«redacted-vault-secret»3 订阅完成"); return }
+        let pw = blePassword.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard pw.utf8.count == 16 else {
+            log("BLE 密码必须是 16 个 ASCII 字符（当前 \(pw.utf8.count)）")
+            return
+        }
+        log("开始 Encryption2 认证…")
+        ble.authenticate(password: pw) { r in
+            DispatchQueue.main.async {
+                switch r {
+                case .success:
+                    self.bleAuthed = true
+                    self.log("✅ Encryption2 认证通过，现在可以读寄存器 / 刷写")
+                case .failure(let f):
+                    self.bleAuthed = false
+                    self.log("❌ 认证失败：\(f.message)")
+                }
+            }
+        }
+    }
+
+    /// 写入前白名单校验：只允许内置清单里的包，且包类型与目标板必须一致
+    private func verifyFlashTarget(kind: FwKind, board: UInt8, blob: Data) -> Bool {
+        let sha = PackageInspector.sha256(blob).lowercased()
+        guard let item = FirmwareBundle.items.first(where: { $0.sha256.lowercased() == sha }) else {
+            log("⛔ 拒绝：这个包的 sha256 不在内置白名单里（\(sha.prefix(16))…），不允许刷写")
+            return false
+        }
+        guard item.kind == kind else {
+            log("⛔ 拒绝：包类型不符（文件是 \(item.kind.title)，当前选的是 \(kind.title)）")
+            return false
+        }
+        guard item.board == board else {
+            log("⛔ 拒绝：目标板不符（清单要求 0x\(String(format: "%02X", item.board ?? 0))，当前 0x\(String(format: "%02X", board))）")
+            return false
+        }
+        log("✅ 白名单校验通过：\(item.name)（\(item.bytes) B，sha256 \(sha.prefix(16))…）→ 板 0x\(String(format: "%02X", board))")
+        return true
+    }
+
     func identify() {
         pairStep = "已连接，正在读身份 0x5B …"
         ble.identify { [weak self] r in
@@ -146,6 +191,7 @@ final class AppModel: ObservableObject {
 
     /// 读热点：SSID 16 B / 口令 8 B / IP 4 B，串行等应答（旧版连发 + 8 B SSID 是主要故障点）
     func readAp() {
+        guard ble.authenticated else { log("未完成 Encryption2 认证：先输入 16 位 BLE 密码并点「认证」"); return }
         guard ble.isReady else { log("先连接并等 6E400003 订阅完成"); return }
         pairStep = "读热点中…"
         ble.readApInfo(progress: { [weak self] s in self?.log(s) }, completion: { [weak self] r in
@@ -350,6 +396,8 @@ final class AppModel: ObservableObject {
         let board = loadedBoard ?? (kind == .tft ? 0x23 : 0x01)
         guard kind != .theme else { log("主题包走「上传主题」，不要走 IAP"); return }
         guard ble.isReady else { log("蓝牙未就绪（先完成连接 + 6E400003 订阅）"); return }
+        guard ble.authenticated else { log("未完成 Encryption2 认证：先输入 16 位 BLE 密码并点「认证」"); return }
+        guard verifyFlashTarget(kind: kind, board: board, blob: blob) else { return }
         guard otaArmed else { log("两步确认未完成：先点「准备」"); return }
         otaArmed = false
         let beginMD5 = (board == 0x23)      // TFT 用 size+md5；DIS 也可切 legacy
@@ -370,6 +418,7 @@ final class AppModel: ObservableObject {
     func uploadTheme() {
         guard let blob = currentBlob() else { log("先载入主题包（固件库 → EVA 战术蜂窝）"); return }
         guard ble.isReady else { log("蓝牙未就绪"); return }
+        guard ble.authenticated else { log("未完成 Encryption2 认证：先输入 16 位 BLE 密码并点「认证」"); return }
         guard let rid = UInt32(themeRid.replacingOccurrences(of: "0x", with: ""), radix: 16),
               let ver = UInt16(themeVer.replacingOccurrences(of: "0x", with: ""), radix: 16) else {
             log("res_id / res_ver 必须是十六进制（例：0x25F / 0x050F）")
@@ -552,6 +601,14 @@ struct ContentView: View {
                 Divider()
                 Button("2. 重读身份 0x5B（SN / 是否已存密码）") { m.identify() }
                     .buttonStyle(.bordered)
+                HStack {
+                    SecureField("16 位 BLE 密码", text: $m.blePassword).textFieldStyle(.roundedBorder)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Button(m.bleAuthed ? "已认证 ✓" : "认证") { m.authenticateBle() }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!m.linkReady)
+                }
+                Text("必须先完成 Encryption2 认证，读热点 / 刷写才会被允许").font(.caption2).foregroundColor(.secondary)
                 Button("3. 读热点 SSID(16B) / 口令(8B) / IP(4B)") { m.readAp() }
                     .buttonStyle(.borderedProminent)
                     .disabled(!m.linkReady)

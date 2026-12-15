@@ -106,9 +106,20 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     private var pending: Pending?
     private struct Pending {
         let match: (UInt8, UInt8, Data) -> Bool
+        let initial: Bool
         let done: (Result<Reply, Failure>) -> Void
         let work: DispatchWorkItem
     }
+
+    // MARK: Encryption2 状态（对齐 VehicleBleClient）
+    private var crypto: NinebotCrypto?
+    private var useInitialFrame = true     // true=初始帧（仅 0x5B）；false=会话帧
+    private var txCounter = 2
+    private var highestReceived = -1
+    private var serialBytes = Data()
+    private var authParam = Data()
+    private var ignoreMacMismatch = false
+    private(set) var authenticated = false
 
     override init() {
         super.init()
@@ -215,22 +226,33 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     }
 
     // MARK: 帧构造
-    static func frame(cmd: UInt8, idx: UInt8, data: Data = Data(),
-                      src: UInt8 = 0x3E, dst: UInt8 = 0x23) -> Data {
+    static func plainFrame(cmd: UInt8, idx: UInt8, data: Data = Data(),
+                           src: UInt8 = 0x3E, dst: UInt8 = 0x23) -> Data {
         var f = Data([0x5A, 0xA5, UInt8(data.count & 0xFF), src, dst, cmd, idx])
         f.append(data)
-        var sum = 0
-        for i in 2..<f.count { sum += Int(f[i]) }
-        let cs = UInt16((~sum) & 0xFFFF)
-        f.append(UInt8(cs & 0xFF))
-        f.append(UInt8((cs >> 8) & 0xFF))
         return f
     }
 
+    /// 明文帧 → 线上字节（Encryption2：初始帧 or 会话帧）
+    private func toWire(_ plain: Data, initial: Bool) -> Data {
+        guard let c = crypto else { return plain }
+        let p = [UInt8](plain)
+        if initial { return Data(c.encryptInitial(p)) }
+        let ctr = nextCounter()
+        return Data(c.encryptFrame(counter: ctr, plain: p))
+    }
+
+    private func nextCounter() -> Int {
+        let v = txCounter
+        txCounter += 1
+        return v
+    }
+
     /// 发送一条帧；写入走队列 + 流控（iOS withoutResponse 满缓冲会静默丢帧）
-    func send(cmd: UInt8, idx: UInt8, data: Data = Data()) {
+    func send(cmd: UInt8, idx: UInt8, data: Data = Data(), dst: UInt8 = 0x23) {
         guard isReady else { log("未就绪（写特征或通知订阅未完成），未发送"); return }
-        enqueue(Self.frame(cmd: cmd, idx: idx, data: data))
+        let plain = Self.plainFrame(cmd: cmd, idx: idx, data: data, dst: dst)
+        enqueue(toWire(plain, initial: useInitialFrame))
     }
 
     // MARK: 请求应答（一次只挂一条，和设备的串行应答一致）
@@ -239,6 +261,10 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
                       completion: @escaping (Result<Data, Failure>) -> Void) {
         guard isReady else {
             completion(.failure(BleClient.Failure(message: "未就绪：写特征或 6E400003 订阅未完成")))
+            return
+        }
+        guard authenticated else {
+            completion(.failure(BleClient.Failure(message: "未完成 Encryption2 认证：先读 0x5B，再用 16 位 BLE 密码认证")))
             return
         }
         if pending != nil {
@@ -253,12 +279,14 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
                 case .success(let reply): completion(.success(reply.data))
                 }
             })
-        send(cmd: 0x01, idx: idx, data: Data([len]))
+        let plain = Self.plainFrame(cmd: 0x01, idx: idx, data: Data([len]), dst: 0x23)
+        enqueue(toWire(plain, initial: false))
     }
 
     /// 通用请求：发一条帧，等"回帧 cmd == 发出去的 cmd"（IAP 与皮肤通道都这样回；
     /// 回帧第 6 字节 = status，IAP 的 data[0..4] 是已确认包号）
-    func request(cmd: UInt8, idx: UInt8, data: Data = Data(), timeout: TimeInterval = 4,
+    func request(cmd: UInt8, idx: UInt8, data: Data = Data(), dst: UInt8 = 0x23,
+                 initial: Bool? = nil, timeout: TimeInterval = 4,
                  minAckIndex: Int? = nil,
                  completion: @escaping (Result<Reply, Failure>) -> Void) {
         guard isReady else {
@@ -271,6 +299,7 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         }
         // 对齐 Java `isMatchingIapAck`：status!=0 或 data 不足 4 字节时一律接受；
         // 否则要求 data[0..4](LE) >= minAckIndex，避免吃掉上一窗残留的旧 ACK
+        let initNow = initial ?? useInitialFrame
         arm(match: { replyCmd, replyIdx, d in
             guard replyCmd == cmd else { return false }
             guard let minIdx = minAckIndex, replyIdx == 0, d.count >= 4 else { return true }
@@ -280,8 +309,9 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             return acked >= minIdx
         },
             timeout: timeout, tag: String(format: "cmd=0x%02X idx=0x%02X", cmd, idx),
-            completion: completion)
-        enqueue(Self.frame(cmd: cmd, idx: idx, data: data))
+            initial: initNow, completion: completion)
+        let plain = Self.plainFrame(cmd: cmd, idx: idx, data: data, dst: dst)
+        enqueue(toWire(plain, initial: initNow))
     }
 
     /// 身份读取：`cmd=0x5B idx=0`（明文，实测本机可用）
@@ -294,7 +324,7 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             completion(.failure(BleClient.Failure(message: "上一条请求还没结束")))
             return
         }
-        arm(match: { cmd, _, _ in cmd == 0x5B }, timeout: timeout, tag: "身份读取 0x5B",
+        arm(match: { cmd, _, _ in cmd == 0x5B }, timeout: timeout, tag: "身份读取 0x5B", initial: true,
             completion: { r in
                 switch r {
                 case .failure(let f): completion(.failure(f))
@@ -315,10 +345,53 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
                         return
                     }
                     // reply.idx 就是 savedKey 标志（0 = 未存密码，非 0 = 已存）
+                    self.authParam = data.subdata(in: 0..<16)
+                    self.serialBytes = snData
                     completion(.success(Identity(serial: sn, savedKey: reply.idx != 0, authParamLen: 16)))
                 }
             })
-        send(cmd: 0x5B, idx: 0x00)
+        let plain = Self.plainFrame(cmd: 0x5B, idx: 0x00, dst: 0x04)
+        enqueue(toWire(plain, initial: true))
+    }
+
+    /// 用 16 位 BLE 密码做 Encryption2 认证（`0x5D` + 序列号）。成功后才能读寄存器 / IAP。
+    func authenticate(password: String, timeout: TimeInterval = 6,
+                      completion: @escaping (Result<Void, Failure>) -> Void) {
+        guard let c = crypto else {
+            completion(.failure(BleClient.Failure(message: "尚未连接（无加密上下文）")))
+            return
+        }
+        guard authParam.count == 16, serialBytes.count == 14 else {
+            completion(.failure(BleClient.Failure(message: "先读身份 0x5B（需要 authParam 与序列号）")))
+            return
+        }
+        let pw = Array(password.utf8)
+        guard pw.count == 16 else {
+            completion(.failure(BleClient.Failure(message: "密码必须是 16 字节（当前 \(pw.count)）")))
+            return
+        }
+        c.establish(password16: pw, auth16: [UInt8](authParam))
+        txCounter = 2
+        highestReceived = -1
+        useInitialFrame = false
+        authenticated = false
+        ignoreMacMismatch = true
+        request(cmd: 0x5D, idx: 0, data: serialBytes, dst: 0x04, initial: false, timeout: timeout) { [weak self] r in
+            guard let self else { return }
+            self.ignoreMacMismatch = false
+            switch r {
+            case .failure(let f):
+                completion(.failure(f))
+            case .success(let rep):
+                guard rep.idx == 1 else {
+                    completion(.failure(BleClient.Failure(message: "车辆拒绝认证 status=\(rep.idx)")))
+                    return
+                }
+                self.authenticated = true
+                self.log("Encryption2 认证通过")
+                completion(.success(()))
+            }
+        }
     }
 
     /// 串行读热点三件套（SSID → 口令 → IP）。必须逐条等应答，不能连发。
@@ -378,6 +451,7 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
 
     // MARK: 请求挂载与超时
     private func arm(match: @escaping (UInt8, UInt8, Data) -> Bool, timeout: TimeInterval, tag: String,
+                     initial: Bool = false,
                      completion: @escaping (Result<Reply, Failure>) -> Void) {
         let work = DispatchWorkItem { [weak self] in
             guard let self, let p = self.pending else { return }
@@ -385,7 +459,7 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             self.log("⏱ \(tag) 超时 \(String(format: "%.1f", timeout)) s 无匹配回帧")
             p.done(.failure(BleClient.Failure(message: Self.diagnosis(tag: tag))))
         }
-        pending = Pending(match: match, done: completion, work: work)
+        pending = Pending(match: match, initial: initial, done: completion, work: work)
         DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: work)
     }
 
@@ -474,6 +548,12 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     func centralManager(_ c: CBCentralManager, didConnect p: CBPeripheral) {
         guard peripheral === p else { log("忽略非目标设备的连接回调"); return }
         p.delegate = self
+        crypto = NinebotCrypto(bluetoothName: p.name ?? "")
+        useInitialFrame = true
+        txCounter = 2
+        highestReceived = -1
+        authenticated = false
+        authParam = Data(); serialBytes = Data()
         log("已连接，发现服务…")
         p.discoverServices(nil)
     }
@@ -481,6 +561,7 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     func centralManager(_ c: CBCentralManager, didFailToConnect p: CBPeripheral, error: Error?) {
         if peripheral === p { peripheral = nil }
         wr = nil; notifyReady = false; notifyChannel = nil
+        crypto = nil; useInitialFrame = true; authenticated = false
         let why = error?.localizedDescription ?? "原因未知"
         log("连接失败：\(why)")
         onDisconnected?("连接失败 \(why)")
@@ -490,7 +571,8 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     func centralManager(_ c: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) {
         let wasTarget = peripheral === p
         if wasTarget { peripheral = nil; wr = nil; notifyReady = false; notifyChannel = nil
-                       txQueue.removeAll(); rxBuffer = Data() }
+                       txQueue.removeAll(); rxBuffer = Data()
+                       crypto = nil; useInitialFrame = true; authenticated = false }
         failPending(BleClient.Failure(message: "连接已断开"))
         if let next = pendingConnect {
             pendingConnect = nil
@@ -595,29 +677,43 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
                 continue
             }
             let ln = Int(rxBuffer[2])
-            let total = 9 + ln
-            if rxBuffer.count < total { return }                 // 半帧，等后续通知
-            let frame = [UInt8](rxBuffer.prefix(total))
-            var sum = 0
-            for i in 2..<(7 + ln) { sum += Int(frame[i]) }
-            let expect = UInt16((~sum) & 0xFFFF)
-            let got = UInt16(frame[7 + ln]) | (UInt16(frame[8 + ln]) << 8)
-            if expect != got {
-                log(String(format: "⚠️ 帧校验失败 expect=0x%04X got=0x%04X，丢弃 1 字节重扫", expect, got))
-                rxBuffer.removeFirst()
-                continue
-            }
+            let total = 13 + ln                                 // Encryption2：明文 7+len，线上 13+len
+            if rxBuffer.count < total { return }
+            let wire = [UInt8](rxBuffer.prefix(total))
             rxBuffer.removeFirst(total)
-            dispatch(frame)
+            dispatch(wire)
         }
     }
 
-    private func dispatch(_ f: [UInt8]) {
-        let ln = Int(f[2])
-        let cmd = f[5], idx = f[6]
-        let data = ln > 0 ? Data(f[7..<(7 + ln)]) : Data()
+    private func dispatch(_ wire: [UInt8]) {
+        guard let p = pending, let c = crypto else { return }
+        let plain: [UInt8]
+        if p.initial {
+            plain = c.decryptInitial(wire)
+        } else {
+            let df = c.decryptFrame(wire)
+            if !df.valid {
+                if ignoreMacMismatch {
+                    log("忽略配对/切换密钥期间的旧会话响应帧（MAC 不匹配）")
+                    return
+                }
+                log("⚠️ 车辆响应 MAC 校验失败，丢弃")
+                return
+            }
+            if df.counter <= highestReceived { return }
+            highestReceived = df.counter
+            if txCounter <= df.counter { txCounter = df.counter + 1 }
+            plain = df.plain
+        }
+        guard plain.count >= 7, plain.count == Int(plain[2]) + 7 else {
+            log("⚠️ 车辆响应长度字段不一致，丢弃")
+            return
+        }
+        let ln = Int(plain[2])
+        let cmd = plain[5], idx = plain[6]
+        let data = ln > 0 ? Data(plain[7..<(7 + ln)]) : Data()
         onReply?(cmd, idx, data)
-        if let p = pending, p.match(cmd, idx, data) {
+        if p.match(cmd, idx, data) {
             pending = nil
             p.work.cancel()
             p.done(.success(Reply(idx: idx, data: data)))
