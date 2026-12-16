@@ -72,3 +72,43 @@ open NinebotWireless.xcodeproj     # 选自己的 Team，插真机 Run
 
 - 已做：`_tests/proto_replay.py`（真实帧样本 7 用例全 PASS）、括号/重复 case/旧符号自检、`Info.plist` 解析、`sha256sum` 固件校验。
 - 未做：`xcodegen`、`xcodebuild`、真机 BLE/WiFi/FTP/OTA。**不能**把复刻回归说成编译或实机验证。
+
+## v1.3（2026-12-14）：固件库 + 包体检
+
+| 文件 | 作用 |
+|---|---|
+| `Sources/NinebotWireless/FirmwareLibrary.swift` | 内置固件/主题目录（源：github.com/ampm801031-ux/ninebot-tft-miui-firmware），运行时下载 + SHA-256 校验 + 缓存到 `Documents/FirmwareCache` |
+| `Sources/NinebotWireless/PackageInspector.swift` | D2X5 头 / ZIP 中央目录 / `.md5` 配对 / NTM1 主题头解析（只读，不碰设备） |
+
+- 烧写改成**两步确认**（① 准备看体检 → ② 确认才发 BEGIN）；
+- 只有 `D2X5 + ZIP` 的 TFT OTA 包允许进 16868，其它格式直接拒绝；
+- 主题 `.ntm` 只显示元信息，不做 `0x76` 皮肤写（半写即残、BLE 无法回滚）。
+
+## 在 GitHub 上编出未签名 IPA（Windows 无 Xcode 时的唯一路径）
+
+仓库：<https://github.com/xmcvv/ninebot-wireless-unsigned>（**必须是 public**：本账号的私有仓库用不了
+GitHub 托管的 macOS runner，会报 `configuration 'macos-14-arm64-us-default' is not supported`）。
+runner 标签要用 **`macos-26`**（`macos-14` 在本账号同样报不支持）。
+
+```bash
+gh repo clone xmcvv/ninebot-wireless-unsigned
+gh workflow run ios-unsigned-build.yml --ref main
+gh run watch            # 或 gh run list
+gh run download <RUN_ID> -D dl      # 取 NinebotWireless-unsigned.ipa
+```
+
+产出物（真实验证过）：arm64 可执行 + `Payload/` 打包，`CFBundleShortVersionString` 由
+`$(MARKETING_VERSION)` 决定（v1.3 = 1.3），`UIFileSharingEnabled` 为 true。
+
+> macOS 托管 runner 有容量排队（本次实测排队 1–15 分钟不定；有一次 15 分钟没抢到直接失败，重跑即可）。
+
+## v1.4（2026-12-15）：内置 MzMAX 固件 + BLE IAP + 主题包
+
+| 文件 | 作用 |
+|---|---|
+| `Sources/NinebotWireless/BundledFirmware.swift` | 内置 8 件 MzMAX 资产清单 + SHA-256 校验 + Bundle 查找（`Resources/MzMAX`，三档回退） |
+| `Sources/NinebotWireless/Flasher.swift` | IAP（DIS `0x01` legacy 4B / TFT `0x23` size+MD5、128B、`responsePackCount` 分窗、`0x09` CRC、`0x0A RESET`）；主题包 `0x76/0x77/0x78/0x8B` |
+| `Resources/MzMAX/*.bin,*.ntm` | DIS 原厂/解速/候选、TFT v607 原厂/彩蛋、米系新版/2.5.15、EVA 主题（17 MB，打进 App） |
+
+- 烧写页新增「刷写方式」：WiFi 16868 / BLE IAP；IAP 也走两步确认，目标板由包类型决定（DIS→0x01、TFT→0x23）。
+- 主题包上传的 `res_id/res_ver` 必须现场读，界面可手填；`0x78` 校验值为项目工具里的固定 4 字节（未验证）。

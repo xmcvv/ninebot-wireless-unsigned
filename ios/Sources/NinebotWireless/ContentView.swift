@@ -94,6 +94,7 @@ final class AppModel: ObservableObject {
         }
         refreshLibrary()
         refreshBundled()
+        ble.onPairStatus = { [weak self] s in self?.log("配对：" + s) }
         ble.onIdentity = { [weak self] ident in
             DispatchQueue.main.async {
                 self?.identityText = "SN \(ident.serial) ｜ 代号 \(ident.modelCode)（\(ident.modelName)）｜ "
@@ -123,6 +124,23 @@ final class AppModel: ObservableObject {
     }
 
     /// 自动身份识别（连上就做）：同时兼作"明文通道可用性"探针
+    /// 临时配对：随机密钥 → 车辆按键确认（对齐 NinebotDebug 的 pair()）
+    func pairBle() {
+        guard ble.isReady else { log("蓝牙未就绪，先连接并等订阅完成"); return }
+        log("开始临时配对（需要在车辆/仪表上按键确认）…")
+        ble.pair { r in
+            DispatchQueue.main.async {
+                switch r {
+                case .success(let keyHex):
+                    self.bleAuthed = true
+                    self.log("✅ 临时配对成功并已认证。新密钥(16B hex，请保存)= \(keyHex)")
+                case .failure(let f):
+                    self.log("❌ 临时配对失败：\(f.message)")
+                }
+            }
+        }
+    }
+
     /// Encryption2 认证：16 位 BLE 密码（仪表配对时设的密码）
     func authenticateBle() {
         guard ble.isReady else { log("蓝牙未就绪，先连接并等 6E4«redacted-vault-secret»3 订阅完成"); return }
@@ -603,7 +621,10 @@ struct ContentView: View {
                         .buttonStyle(.borderedProminent)
                         .disabled(!m.linkReady)
                 }
-                Text("必须先完成 Encryption2 认证，读热点 / 刷写才会被允许").font(.caption2).foregroundColor(.secondary)
+                Button("临时配对（车辆按键确认，无需密码）") { m.pairBle() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!m.linkReady)
+                Text("必须先完成 Encryption2 认证（临时配对 或 16 位密码），读热点 / 刷写才会被允许").font(.caption2).foregroundColor(.secondary)
                 Button("3. 读热点 SSID(16B) / 口令(8B) / IP(4B)") { m.readAp() }
                     .buttonStyle(.borderedProminent)
                     .disabled(!m.linkReady)

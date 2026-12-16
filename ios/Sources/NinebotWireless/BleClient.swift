@@ -78,6 +78,8 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     var onReply: ((UInt8, UInt8, Data) -> Void)?
     var onState: ((String) -> Void)?
     var onIdentity: ((Identity) -> Void)?
+    /// 临时配对过程状态（如"请在车辆按键上确认配对"）
+    var onPairStatus: ((String) -> Void)?
 
     // MARK: 内部状态
     private var central: CBCentralManager!
@@ -392,6 +394,87 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
                 completion(.success(()))
             }
         }
+    }
+
+    /// 临时配对（对齐 VehicleBleClient.pair()）：
+    /// 1) 随机 32B secret，establish(secret[0..16], authParam)，counter=2
+    /// 2) 每 510 ms 加密发 3 次 `0x5D + SN`
+    /// 3) establishPairing(authParam)：key = SHA1(BLE名末16字节 || authParam)
+    /// 4) 发 `0x5C + secret(32B)`，等车辆按键确认（回帧 idx == 1）
+    /// 5) 用 secret 重新 establish，再 `0x5D + SN` 认证 → authenticated
+    func pair(timeout: TimeInterval = 60, completion: @escaping (Result<String, Failure>) -> Void) {
+        guard let c = crypto else {
+            completion(.failure(BleClient.Failure(message: "尚未连接（无加密上下文）")))
+            return
+        }
+        guard authParam.count == 16, serialBytes.count == 14 else {
+            completion(.failure(BleClient.Failure(message: "先读身份 0x5B（需要 authParam 与序列号）")))
+            return
+        }
+        guard pending == nil else {
+            completion(.failure(BleClient.Failure(message: "上一条请求还没结束")))
+            return
+        }
+        var secret = [UInt8](repeating: 0, count: 32)
+        for i in 0..<32 { secret[i] = UInt8.random(in: 0...255) }
+        c.establish(password16: Array(secret[0..<16]), auth16: [UInt8](authParam))
+        txCounter = 2
+        highestReceived = -1
+        useInitialFrame = false
+        authenticated = false
+        log("临时配对：开始（随机密钥已生成，先发 3 次 0x5D）")
+
+        var sent = 0
+        func sendAuth() {
+            if sent >= 3 { pairingRequest(); return }
+            let plain = Self.plainFrame(cmd: 0x5D, idx: 0, data: serialBytes, dst: 0x04)
+            enqueue(toWire(plain, initial: false))
+            sent += 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.51) { sendAuth() }
+        }
+
+        func pairingRequest() {
+            c.establishPairing(auth16: [UInt8](authParam))
+            rxBuffer = Data()
+            highestReceived = -1
+            ignoreMacMismatch = true
+            onPairStatus?("配对请求已发送，请在车辆按键上确认（最多 \(Int(timeout)) 秒）…")
+            request(cmd: 0x5C, idx: 0, data: Data(secret), dst: 0x04, initial: false, timeout: timeout) { [weak self] r in
+                guard let self else { return }
+                self.ignoreMacMismatch = false
+                switch r {
+                case .failure(let f):
+                    completion(.failure(f))
+                case .success(let rep):
+                    guard rep.idx == 1 else {
+                        completion(.failure(BleClient.Failure(message: "车辆拒绝临时配对 status=\(rep.idx)")))
+                        return
+                    }
+                    self.log("车辆已确认配对，切换新密钥并认证…")
+                    c.establish(password16: Array(secret[0..<16]), auth16: [UInt8](self.authParam))
+                    self.rxBuffer = Data()
+                    self.highestReceived = -1
+                    self.ignoreMacMismatch = true
+                    self.request(cmd: 0x5D, idx: 0, data: self.serialBytes, dst: 0x04, initial: false, timeout: 6) { r2 in
+                        self.ignoreMacMismatch = false
+                        switch r2 {
+                        case .failure(let f):
+                            completion(.failure(f))
+                        case .success(let rep2):
+                            guard rep2.idx == 1 else {
+                                completion(.failure(BleClient.Failure(message: "配对后认证被拒 status=\(rep2.idx)")))
+                                return
+                            }
+                            self.authenticated = true
+                            let keyHex = Array(secret[0..<16]).map { String(format: "%02x", $0) }.joined()
+                            self.log("✅ 临时配对成功并已认证")
+                            completion(.success(keyHex))
+                        }
+                    }
+                }
+            }
+        }
+        sendAuth()
     }
 
     /// 串行读热点三件套（SSID → 口令 → IP）。必须逐条等应答，不能连发。
@@ -713,6 +796,9 @@ final class BleClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         let cmd = plain[5], idx = plain[6]
         let data = ln > 0 ? Data(plain[7..<(7 + ln)]) : Data()
         onReply?(cmd, idx, data)
+        if cmd == 0x5C && idx == 0 {
+            onPairStatus?("车辆已收到配对请求，等待在车辆/仪表上按键确认…")
+        }
         if p.match(cmd, idx, data) {
             pending = nil
             p.work.cancel()
