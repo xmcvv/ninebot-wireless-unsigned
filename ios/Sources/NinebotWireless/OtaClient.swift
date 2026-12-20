@@ -99,11 +99,26 @@ final class OtaClient {
     ///   - window: 每多少包等一个应答；0 = 用 BEGIN 应答给出的值，没给就 1（本机实测口径）
     ///   - doVerify / doReset: 校验与"真正触发刷写"的收尾
     static func send(blob: Data, host: String = defaultHost, beginMode: BeginMode = .legacy,
+                     allowedSha256: String? = nil,
                      verify: Bool = true, reset: Bool = true, window requestedWindow: Int = 0,
                      log: @escaping (String) -> Void,
                      progress: @escaping (Int, Int) -> Void,
                      cancelled: @escaping () -> Bool) -> Result {
         var res = Result(ok: false, message: "", packets: 0, errors: 0, seconds: 0)
+        let inspected = PackageInspector.inspect(blob)
+        guard inspected.isTftOta else {
+            res.message = "拒绝：不是 D2X5 + ZIP 的 TFT OTA 包"
+            return res
+        }
+        if let allowedSha256,
+           inspected.sha256.lowercased() != allowedSha256.lowercased() {
+            res.message = "拒绝：包 SHA-256 与已授权白名单不一致"
+            return res
+        }
+        guard verify else {
+            res.message = "拒绝：WiFi OTA 必须执行 VERIFY"
+            return res
+        }
         let t0 = Date()
         let s = Sock(host: host, port: port)
         defer { s.close() }

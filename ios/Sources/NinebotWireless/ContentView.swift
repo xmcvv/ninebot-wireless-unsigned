@@ -451,6 +451,8 @@ final class AppModel: ObservableObject {
 
     // MARK: 主题包上传（0x76/0x77/0x78/0x8B）
     func uploadTheme() {
+        log("⛔ 已禁用主题写入：0x76/0x77/0x78/0x8B 未完成真机验证，且目标资源片半写可能导致皮肤损坏")
+        return
         guard let blob = currentBlob() else { log("先载入主题包（固件库 → EVA 战术蜂窝）"); return }
         guard ble.isReady else { log("蓝牙未就绪"); return }
         guard ble.authenticated else { log("未完成 Encryption2 认证：先输入 16 位 BLE 密码并点「认证」"); return }
@@ -486,6 +488,20 @@ final class AppModel: ObservableObject {
             log("拒绝烧写：包格式 \(info.kind)。16868 只接受 D2X5+ZIP 的 TFT OTA 包；DIS 包请走 BLE IAP（本 App 未实现）")
             return
         }
+        guard ble.isReady, ble.authenticated else {
+            log("⛔ WiFi 刷写前必须完成 BLE 连接、身份读取和 Encryption2 认证")
+            return
+        }
+        guard let known = FirmwareBundle.items.first(where: {
+            $0.sha256.lowercased() == info.sha256.lowercased()
+        }), known.kind == .tft, known.board == 0x23 else {
+            log("⛔ 拒绝：WiFi 16868 只允许内置白名单中的 TFT 包，当前包未命中白名单")
+            return
+        }
+        guard verify else {
+            log("⛔ 已拒绝：WiFi 刷写必须执行 VERIFY，不能关闭校验")
+            return
+        }
         guard otaArmed else {
             log("两步确认未完成：先点「① 准备烧写」看体检，再点「② 确认烧写」")
             return
@@ -499,7 +515,7 @@ final class AppModel: ObservableObject {
         DispatchQueue.main.async { self.otaPct = 0; self.otaState = "连接 \(DeviceNet.host):\(OtaClient.port) …" }
         io.async {
             let r = OtaClient.send(blob: blob, host: DeviceNet.host, beginMode: mode,
-                                   verify: vf, reset: rs, window: win,
+                                   allowedSha256: known.sha256, verify: vf, reset: rs, window: win,
                                    log: { self.log($0) },
                                    progress: { d, t in
                                        DispatchQueue.main.async {
@@ -526,8 +542,18 @@ final class AppModel: ObservableObject {
             log("不可烧写：\(info.kind)。16868 只接受 D2X5+ZIP 的 TFT OTA 包")
             return
         }
+        guard ble.isReady, ble.authenticated else {
+            log("⛔ WiFi 刷写前必须完成 BLE 连接、身份读取和 Encryption2 认证")
+            return
+        }
+        guard let known = FirmwareBundle.items.first(where: {
+            $0.sha256.lowercased() == info.sha256.lowercased()
+        }), known.kind == .tft, known.board == 0x23 else {
+            log("⛔ 拒绝：WiFi 16868 只允许内置白名单中的 TFT 包，当前包未命中白名单")
+            return
+        }
         otaArmed = true
-        log("已待命：再点「确认烧写」才发 BEGIN。体检：版本 tag \(info.versionTag)，条目 \(info.entries.count)，md5 条目 \(info.md5EntryCount)")
+        log("已待命：白名单 TFT \(known.name) → 0x23；再点「确认烧写」才发 BEGIN。体检：版本 tag \(info.versionTag)，条目 \(info.entries.count)，md5 条目 \(info.md5EntryCount)")
     }
 
     func stop() { cancelled = true; otaArmed = false; log("请求停止…") }
