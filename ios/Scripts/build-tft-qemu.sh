@@ -194,12 +194,15 @@ build_backend() {
 <key>MinimumOSVersion</key><string>16.0</string>
 </dict></plist>
 EOF
+  : > "$framework/Notices.txt"
   for file in "$ROOT/LICENSE" "$ROOT/THIRD_PARTY_NOTICES.md" "$SOURCE/LICENSE" "$SOURCE/COPYING" \
   "$WORK/glib-2.84.4/COPYING" "$WORK/pixman-0.46.4/COPYING" "$WORK/pcre2-10.46/LICENCE.md" \
   "$WORK/$intl/COPYING" "$WORK/libffi-3.4.8/LICENSE" "$WORK/$dtc/BSD-2-Clause"; do
-    printf '\n--- %s ---\n\n' "$(basename "$(dirname "$file")")"
-    cat "$file"
-  done > "$framework/Notices.txt"
+    if [[ -f "$file" ]]; then
+      printf '\n--- %s ---\n\n' "$(basename "$(dirname "$file")")" >> "$framework/Notices.txt"
+      cat "$file" >> "$framework/Notices.txt"
+    fi
+  done
   codesign --force --sign - "$framework"
   printf 'Built %s\n' "$framework"
 }
