@@ -10,9 +10,9 @@ WORK="$BUILD_ROOT/$TARGET_SDK-$TARGET_ARCH"
 PREFIX="$WORK/dependencies"
 JOBS=${TFT_QEMU_JOBS:-$(sysctl -n hw.logicalcpu)}
 case "$TARGET_SDK-$TARGET_ARCH" in
-  iphoneos-arm64) TARGET=arm64-apple-ios16.0; MACHINE=aarch64 ;;
-  iphonesimulator-arm64) TARGET=arm64-apple-ios16.0-simulator; MACHINE=aarch64 ;;
-  iphonesimulator-x86_64) TARGET=x86_64-apple-ios16.0-simulator; MACHINE=x86_64 ;;
+  iphoneos-arm64) TARGET=arm64-apple-ios15.0; MACHINE=aarch64 ;;
+  iphonesimulator-arm64) TARGET=arm64-apple-ios15.0-simulator; MACHINE=aarch64 ;;
+  iphonesimulator-x86_64) TARGET=x86_64-apple-ios15.0-simulator; MACHINE=x86_64 ;;
   *) printf 'Unsupported TFT QEMU target: %s %s\n' "$TARGET_SDK" "$TARGET_ARCH" >&2; exit 2 ;;
 esac
 
@@ -65,7 +65,7 @@ build_dependencies() {
   if [[ ! -f "$PREFIX/lib/libpcre2-8.a" ]]; then
     env -u SDKROOT cmake -G Ninja -S "$WORK/pcre2-10.46" -B "$WORK/pcre-build" \
       -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$SDK" -DCMAKE_OSX_ARCHITECTURES="$TARGET_ARCH" \
-      -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_BUILD_TYPE=Release \
       -DPCRE2_BUILD_TESTS=OFF -DPCRE2_BUILD_PCRE2GREP=OFF -DBUILD_SHARED_LIBS=OFF
     cmake --build "$WORK/pcre-build" --parallel "$JOBS"
     cmake --install "$WORK/pcre-build"
@@ -191,7 +191,7 @@ build_backend() {
 <key>CFBundleExecutable</key><string>$name</string>
 <key>CFBundleShortVersionString</key><string>11.1.3</string>
 <key>CFBundleVersion</key><string>1</string>
-<key>MinimumOSVersion</key><string>16.0</string>
+<key>MinimumOSVersion</key><string>15.0</string>
 </dict></plist>
 EOF
   : > "$framework/Notices.txt"
