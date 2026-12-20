@@ -2,7 +2,7 @@
 
 > Swift 源码与 PC 侧 / Android 侧协议同源；帧格式、16868、FTP 三处一致。
 > **2026-12-14 复核**：配对与无线连接的多处硬伤已修（详见 `../docs/复核_20261214.md`）。
-> 本目录在 Windows 上**没有编译过、没有 IPA、没有真机验证** —— 只做了源码修正 + 真实帧复刻回归。
+> 2026-12-20 已通过 GitHub Actions macOS runner 编译并产出未签名 IPA；Windows 本机仍未做真机安装和通信验证。
 
 ## 文件
 
@@ -72,7 +72,8 @@ open NinebotWireless.xcodeproj     # 选自己的 Team，插真机 Run
 ## 验证边界（照实说）
 
 - 已做：`_tests/proto_replay.py`（真实帧样本 7 用例全 PASS）、括号/重复 case/旧符号自检、`Info.plist` 解析、`sha256sum` 固件校验。
-- 未做：`xcodegen`、`xcodebuild`、真机 BLE/WiFi/FTP/OTA。**不能**把复刻回归说成编译或实机验证。
+- 已做：GitHub Actions run `50602685951` 在 macOS runner 完成 `swiftc` 加密向量测试、`xcodegen generate`、`xcodebuild` Release 编译和 IPA 打包；Windows 本机未执行 Xcode。
+- 未做：真机 BLE/WiFi/FTP/OTA/IAP、安装签名和主题上传。**不能**把云端编译说成实机刷写验证。
 
 ## v1.3（2026-12-14）：固件库 + 包体检
 
