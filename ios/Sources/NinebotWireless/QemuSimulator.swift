@@ -62,7 +62,7 @@ final class NinebotQEMUController: ObservableObject {
                 var pixels = Data(count: bytesPerFrame)
                 var last: UInt64 = 0
                 while !Task.isCancelled {
-                    try await Task.sleep(for: .milliseconds(30))
+                    try await Task.sleep(nanoseconds: 30_000_000)
                     var width: Int32 = 0
                     var height: Int32 = 0
                     let next = pixels.withUnsafeMutableBytes { buffer in
