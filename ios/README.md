@@ -73,7 +73,7 @@ open NinebotWireless.xcodeproj     # 选自己的 Team，插真机 Run
 
 - 已做：`_tests/proto_replay.py`（真实帧样本 7 用例全 PASS）、括号/重复 case/旧符号自检、`Info.plist` 解析、`sha256sum` 固件校验。
 - 已做：GitHub Actions run `50602685951` 在 macOS runner 完成 `swiftc` 加密向量测试、`xcodegen generate`、`xcodebuild` Release 编译和 IPA 打包；Windows 本机未执行 Xcode。
-- 未做：真机 BLE/WiFi/FTP/OTA/IAP、安装签名和主题上传。**不能**把云端编译说成实机刷写验证。
+- 未做：真机 BLE/WiFi/FTP/OTA/IAP 和主题上传；安装签名也未执行。**不能**把云端编译说成实机刷写验证。源码现已恢复受控主题上传入口，但仍按契约要求先体检、认证、确认，失败立即中止。
 
 ## v1.3（2026-12-14）：固件库 + 包体检
 
@@ -84,7 +84,7 @@ open NinebotWireless.xcodeproj     # 选自己的 Team，插真机 Run
 
 - 烧写改成**两步确认**（① 准备看体检 → ② 确认才发 BEGIN）；
 - 只有 `D2X5 + ZIP` 的 TFT OTA 包允许进 16868，其它格式直接拒绝；
-- 主题 `.ntm` 只显示元信息，不做 `0x76` 皮肤写（半写即残、BLE 无法回滚）。
+- 主题 `.ntm` 先做 NTM1/大小/标识体检；通过连接和 Encryption2 认证后，按 `0x76→0x77（128 B）→0x78→0x8B` 受控上传，任一步失败立即停止。
 
 ## 在 GitHub 上编出未签名 IPA（Windows 无 Xcode 时的唯一路径）
 
@@ -136,3 +136,12 @@ gh run download <RUN_ID> -D dl      # 取 NinebotWireless-unsigned.ipa
 
 - 已做（Windows，无 `swift/swiftc/xcodebuild/xcodegen`）：`python _tests/proto_replay.py`（8 用例，含新增 32 位 CRC 用例）、`Info.plist`/entitlements 解析、`project.yml` 引用路径与排除项检查、8 个内置资产大小/sha256 与 `BundledFirmware.swift` 清单逐一比对、Swift 括号/API 调用符号交叉检查。
 - 未做：`xcodegen generate`、`xcodebuild`、`swiftc _tests/crypto_test.swift`、真机 BLE/热点/16868/FTP/IAP。**源码通过静态检查 ≠ 可编译/可刷写成功**。
+
+## 2026-12-20 资源清单修复
+
+- FirmwareLibrary.swift 已固定到上游提交 518a6785e287cf717c415a33e55f06a51ad643e9，不再跟随 main 漂移。
+- 已更新 Mios/EVA 的大小与 SHA-256，并加入 BMW ID8、KTM Track Big 两个只读主题项。
+- refreshBundled() 现在会实际计算内置文件 SHA-256；哈希不符时显示错误并禁止刷写。
+- 主题上传按钮已禁用，iOS 只下载和解析 NTM1，不发送 0x76/0x77/0x78/0x8B。
+- Actions run 50613163069 成功，产物为 发布_20261220/NinebotWireless-1.4-catalogfix-unsigned.ipa。
+- 详细调查见 发布_20261220/iOS资源匹配修复与GitHub九号仪表资源调查.md。

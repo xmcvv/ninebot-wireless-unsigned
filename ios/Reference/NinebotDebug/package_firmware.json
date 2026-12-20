@@ -1,0 +1,542 @@
+{
+  "source": "Boos4721/NinebotDebug-iOS",
+  "commit": "9fa9435c0b2533557d3bddb273c895194556317f",
+  "schemaVersion": 1,
+  "firmwareCount": 43,
+  "firmware": [
+    {
+      "fileName": "CZ90_DIS_v1323_speed.bin",
+      "displayName": "Cz90 显示解锁",
+      "kind": "dis",
+      "profiles": [
+        "Cz90"
+      ],
+      "path": "FirmwareAssets/CZ90_DIS_v1323_speed.bin",
+      "size": 438024,
+      "sha256": "657e0498c52c3b9372eb41b84afc8543b04ec82545c63aaaa23d6df0c9bae927",
+      "encrypted": false,
+      "note": "第三方上传固件"
+    },
+    {
+      "fileName": "CZ90_DIS_v1323_stock.bin",
+      "displayName": "Cz90 原厂恢复",
+      "kind": "dis",
+      "profiles": [
+        "Cz90"
+      ],
+      "path": "FirmwareAssets/CZ90_DIS_v1323_stock.bin",
+      "size": 438024,
+      "sha256": "9d214c1871fc2f4217e8e72eb7333d0ec6d1dfb6f70e89661e22c0fe2106c88d",
+      "encrypted": false
+    },
+    {
+      "fileName": "DIS_WMDLB25FKA0960_v601_blueEncrypt.bin",
+      "displayName": "MZMIX2024 原厂",
+      "kind": "dis",
+      "profiles": [
+        "MZMIX2024"
+      ],
+      "path": "FirmwareAssets/DIS_WMDLB25FKA0960_v601_blueEncrypt.bin",
+      "size": 385024,
+      "sha256": "7b1fe3e991e46bd17ae0f5bfd817efcaa00b94a4c895b58752c1e3742321e6f5",
+      "encrypted": true
+    },
+    {
+      "fileName": "DIS_WMDLB25FKA0960_v601_speed.bin",
+      "displayName": "MZMIX2024 速度显示",
+      "kind": "dis",
+      "profiles": [
+        "MZMIX2024"
+      ],
+      "path": "FirmwareAssets/DIS_WMDLB25FKA0960_v601_speed.bin",
+      "size": 385024,
+      "sha256": "896707acff852ba2c8902ad6c9b424690130e72b3b2f5094ea0f0b3939b99973",
+      "encrypted": false
+    },
+    {
+      "fileName": "DIS_WMDLB25FKA0960_v601_time_voltage_v1_blueEncrypt.bin",
+      "displayName": "MZMIX2024 时间与电压 v1",
+      "kind": "dis",
+      "profiles": [
+        "MZMIX2024"
+      ],
+      "path": "FirmwareAssets/DIS_WMDLB25FKA0960_v601_time_voltage_v1_blueEncrypt.bin",
+      "size": 385024,
+      "sha256": "406b2d3bc67ca73159d2308975d3db827d80671427859fbf133c3147034d803a",
+      "encrypted": true
+    },
+    {
+      "fileName": "DIS_WMDLB25FKA0960_v601_time_voltage_v2_index33_blueEncrypt.bin",
+      "displayName": "MZMIX2024 时间与电压 v2",
+      "kind": "dis",
+      "profiles": [
+        "MZMIX2024"
+      ],
+      "path": "FirmwareAssets/DIS_WMDLB25FKA0960_v601_time_voltage_v2_index33_blueEncrypt.bin",
+      "size": 385024,
+      "sha256": "9374be930b5c176270a3c2e0001a9fbfe8b1ac5095c890a1db170822beaf23e5",
+      "encrypted": true
+    },
+    {
+      "fileName": "DIS_WMDLB25FKA0960_v601_display_full_v4_time_voltage_v1_blueEncrypt.bin",
+      "displayName": "MZMIX2024 全屏显示与电压 v1",
+      "kind": "dis",
+      "profiles": [
+        "MZMIX2024"
+      ],
+      "path": "FirmwareAssets/DIS_WMDLB25FKA0960_v601_display_full_v4_time_voltage_v1_blueEncrypt.bin",
+      "size": 385024,
+      "sha256": "aa3f4c55aab061a9b5f76fc685369572c4e5a19d352325501c93997c66763260",
+      "encrypted": true
+    },
+    {
+      "fileName": "DIS_WMDLB25FKA0960_v601_display_full_v4_time_voltage_v2_index33_blueEncrypt.bin",
+      "displayName": "MZMIX2024 全屏显示与电压 v2",
+      "kind": "dis",
+      "profiles": [
+        "MZMIX2024"
+      ],
+      "path": "FirmwareAssets/DIS_WMDLB25FKA0960_v601_display_full_v4_time_voltage_v2_index33_blueEncrypt.bin",
+      "size": 385024,
+      "sha256": "eefcb3c7a4a13f295e041a79b0ff09ac0cc434e37a0f8db7102446c5ae1c74dc",
+      "encrypted": true
+    },
+    {
+      "fileName": "DIS_v601_v4_Lighting_BLE_v10_Rainbow_Strobe_blueEncrypt.bin",
+      "displayName": "灯效固件 v10",
+      "kind": "dis",
+      "profiles": [
+        "MZMIX2024"
+      ],
+      "path": "FirmwareAssets/DIS_v601_v4_Lighting_BLE_v10_Rainbow_Strobe_blueEncrypt.bin",
+      "size": 392968,
+      "sha256": "8518e04999eacaa852b7494fbae94b948fd790732d08d906cc55e93daf0dbeca",
+      "encrypted": true
+    },
+    {
+      "fileName": "DIS_v601_v4_Lighting_BLE_v12_DisplayFix_blueEncrypt.bin",
+      "displayName": "灯效 v12 与显示修复",
+      "kind": "dis",
+      "profiles": [
+        "MZMIX2024"
+      ],
+      "path": "FirmwareAssets/DIS_v601_v4_Lighting_BLE_v12_DisplayFix_blueEncrypt.bin",
+      "size": 392968,
+      "sha256": "7478532c51c43a8bd57964f1f51de03bf58fbbbdc72ef06936a63b15ad061f46",
+      "encrypted": true
+    },
+    {
+      "fileName": "DIS_v601_v4_Lighting_BLE_v13_SingleColorFix_blueEncrypt.bin",
+      "displayName": "MZMIX2024 灯效 v13 · 单色修复",
+      "kind": "dis",
+      "profiles": [
+        "MZMIX2024"
+      ],
+      "path": "FirmwareAssets/DIS_v601_v4_Lighting_BLE_v13_SingleColorFix_blueEncrypt.bin",
+      "size": 392968,
+      "sha256": "58ff2b11bd4efca6be15529f1f828cbf10e952f47a1343f65156444c5ab32dbb",
+      "encrypted": true,
+      "note": "同步自 EVWD1337/NinebotDebug 主线 v2.8.8；上游标注为灯效 v13。"
+    },
+    {
+      "fileName": "DIS_v601_v4_Lighting_BLE_v7_blueEncrypt.bin",
+      "displayName": "灯效固件 v7",
+      "kind": "dis",
+      "profiles": [
+        "MZMIX2024"
+      ],
+      "path": "FirmwareAssets/DIS_v601_v4_Lighting_BLE_v7_blueEncrypt.bin",
+      "size": 392968,
+      "sha256": "86c6906a5bc358d158902eb5a68ec6f907bdede15a8ec4c1679dd892b9a1691f",
+      "encrypted": true
+    },
+    {
+      "fileName": "DIS_v601_v4_Lighting_BLE_v8_Alternating_blueEncrypt.bin",
+      "displayName": "灯效固件 v8",
+      "kind": "dis",
+      "profiles": [
+        "MZMIX2024"
+      ],
+      "path": "FirmwareAssets/DIS_v601_v4_Lighting_BLE_v8_Alternating_blueEncrypt.bin",
+      "size": 392968,
+      "sha256": "ccf928b2641a2a0330bafdad909f0f5f8396ee6350fe00b8e1d8574ecbc5c5d7",
+      "encrypted": true
+    },
+    {
+      "fileName": "DIS_v601_v4_Lighting_BLE_v9_Rainbow_blueEncrypt.bin",
+      "displayName": "灯效固件 v9",
+      "kind": "dis",
+      "profiles": [
+        "MZMIX2024"
+      ],
+      "path": "FirmwareAssets/DIS_v601_v4_Lighting_BLE_v9_Rainbow_blueEncrypt.bin",
+      "size": 392968,
+      "sha256": "d568492960b319e03029b80f1828e8133211421801ec52fa6665608f190d8796",
+      "encrypted": true
+    },
+    {
+      "fileName": "F2Z_110MAX_DIS_2401_speed.bin",
+      "displayName": "F2z 110 Max 速度显示",
+      "kind": "dis",
+      "profiles": [
+        "F2z 110 Max"
+      ],
+      "path": "FirmwareAssets/F2Z_110MAX_DIS_2401_speed.bin",
+      "size": 423320,
+      "sha256": "30f8b20f906e0fbe3b8988970099cb7aa4873ebe4c53358f57671ee8e0fb37e0",
+      "encrypted": false
+    },
+    {
+      "fileName": "F2Z_110MAX_DIS_2401_stock.bin",
+      "displayName": "F2z 110 Max 原厂恢复",
+      "kind": "dis",
+      "profiles": [
+        "F2z 110 Max"
+      ],
+      "path": "FirmwareAssets/F2Z_110MAX_DIS_2401_stock.bin",
+      "size": 423320,
+      "sha256": "d75f06bab03a5d5c774066b00f5dfb3878c66dee5dfe8e1d795459dbad4740f2",
+      "encrypted": false
+    },
+    {
+      "fileName": "F2Z_110MAX_TFT_v342.bin",
+      "displayName": "F2z TFT v342",
+      "kind": "tft",
+      "profiles": [
+        "F2z 110 Max"
+      ],
+      "path": "FirmwareAssets/F2Z_110MAX_TFT_v342.bin",
+      "size": 1791552,
+      "sha256": "65973f1858607d63f0a0f2e98580fcb1f835e1afc5280c5bcfcae788775acfc1",
+      "encrypted": false
+    },
+    {
+      "fileName": "F2Z_DIS_v865_25.bin",
+      "displayName": "F2z 110 25 显示修复",
+      "kind": "dis",
+      "profiles": [
+        "F2z 110"
+      ],
+      "path": "FirmwareAssets/F2Z_DIS_v865_25.bin",
+      "size": 412840,
+      "sha256": "8ada27246f41818f41cc9333c0eff4798119b578fa7abb0e6c61165f21861672",
+      "encrypted": false
+    },
+    {
+      "fileName": "F2Z_DIS_v865_rescue.bin",
+      "displayName": "F2z 110 兼容恢复",
+      "kind": "dis",
+      "profiles": [
+        "F2z 110"
+      ],
+      "path": "FirmwareAssets/F2Z_DIS_v865_rescue.bin",
+      "size": 412840,
+      "sha256": "3737f0a709b95820035c4f44ec458784eaab8545e5068dded0aa653a5baf72c9",
+      "encrypted": false
+    },
+    {
+      "fileName": "F2Z_DIS_v865_stock.bin",
+      "displayName": "F2z 110 原厂恢复",
+      "kind": "dis",
+      "profiles": [
+        "F2z 110"
+      ],
+      "path": "FirmwareAssets/F2Z_DIS_v865_stock.bin",
+      "size": 412840,
+      "sha256": "67550fb0783ce6d202b0437d656d4a0c5049b34d567785166303061c66bea9d4",
+      "encrypted": false
+    },
+    {
+      "fileName": "F90M_DIS_v2_5_11_speed.bin",
+      "displayName": "F90M 速度显示",
+      "kind": "dis",
+      "profiles": [
+        "F90M / 老款 FZMix"
+      ],
+      "path": "FirmwareAssets/F90M_DIS_v2_5_11_speed.bin",
+      "size": 103688,
+      "sha256": "a55c25797249abb41282b1095c1d096d46562d8d8e8e663c3e4d99c56ea9a12c",
+      "encrypted": false,
+      "note": "第三方上传；无原厂包，尚未实车验证"
+    },
+    {
+      "fileName": "FZ330_DIS_61358_speed_v4.bin",
+      "displayName": "FZ330 速度显示",
+      "kind": "dis",
+      "profiles": [
+        "FZ330"
+      ],
+      "path": "FirmwareAssets/FZ330_DIS_61358_speed_v4.bin",
+      "size": 404728,
+      "sha256": "911364703f9833233b3b25f21ce02428cae53942d85f029fe1f1bcb85bf0f7f0",
+      "encrypted": false
+    },
+    {
+      "fileName": "FZ330_DIS_61358_stock.bin",
+      "displayName": "FZ330 原厂恢复",
+      "kind": "dis",
+      "profiles": [
+        "FZ330"
+      ],
+      "path": "FirmwareAssets/FZ330_DIS_61358_stock.bin",
+      "size": 404728,
+      "sha256": "87b9c481a582a1d8f7ee98728470778fda569b98ef75d44415e075ffdbc2d86d",
+      "encrypted": false
+    },
+    {
+      "fileName": "FZ3_110_DIS_v14_1_11_speed.bin",
+      "displayName": "Fz3 110 速度显示",
+      "kind": "dis",
+      "profiles": [
+        "Fz3 110"
+      ],
+      "path": "FirmwareAssets/FZ3_110_DIS_v14_1_11_speed.bin",
+      "size": 412776,
+      "sha256": "50e9ca9994b63bfc79838fe1b64b61970be5cf5f5dddf9264849f0616ccc720e",
+      "encrypted": false
+    },
+    {
+      "fileName": "FZ3_110_DIS_v14_1_11_stock.bin",
+      "displayName": "Fz3 110 原厂恢复",
+      "kind": "dis",
+      "profiles": [
+        "Fz3 110"
+      ],
+      "path": "FirmwareAssets/FZ3_110_DIS_v14_1_11_stock.bin",
+      "size": 412776,
+      "sha256": "6517df9504977b51fd071415f57978ce337fef766abdae7f0cdf4d25277c25d4",
+      "encrypted": false
+    },
+    {
+      "fileName": "MMAX110_MK2_stock.bin",
+      "displayName": "MMAX110 Mk2 原厂恢复",
+      "kind": "dis",
+      "profiles": [
+        "MMax110MK2"
+      ],
+      "path": "FirmwareAssets/MMAX110_MK2_stock.bin",
+      "size": 434656,
+      "sha256": "ebfda3f868fcdd394e24c63cf28a8d69da78b1d9cd8ca5d5e1b7e5a50c9cbb86",
+      "encrypted": false,
+      "note": "同步自 EVWD1337/NinebotDebug 主线 v2.8.8；适用于 2VDA，实车写入前请先核对型号。"
+    },
+    {
+      "fileName": "MMAX2_110P_speed.bin",
+      "displayName": "Mmax2 110P 速度显示",
+      "kind": "dis",
+      "profiles": [
+        "Mmax2 110P"
+      ],
+      "path": "FirmwareAssets/MMAX2_110P_speed.bin",
+      "size": 431312,
+      "sha256": "0e463517e5e06d547525681e459807b21bc81496dd5c38d7d322e5e330a82641",
+      "encrypted": false
+    },
+    {
+      "fileName": "MMAX2_110P_stock.bin",
+      "displayName": "Mmax2 110P 原厂恢复",
+      "kind": "dis",
+      "profiles": [
+        "Mmax2 110P"
+      ],
+      "path": "FirmwareAssets/MMAX2_110P_stock.bin",
+      "size": 431312,
+      "sha256": "412b037f2ddc043316cfb90625535be7cca685c630ff4b65d0d29f38c536d28c",
+      "encrypted": false
+    },
+    {
+      "fileName": "MZ3_30_TFT_v607_egg.bin",
+      "displayName": "MZ3 TFT v607 彩蛋功能",
+      "kind": "tft",
+      "profiles": [
+        "MZ3 30",
+        "FZ330",
+        "Fz3 110",
+        "MzMAX 2025"
+      ],
+      "path": "FirmwareAssets/MZ3_30_TFT_v607_egg.bin",
+      "size": 3891272,
+      "sha256": "7f2810f16761186f21523a213d3c5a3bdf3430c1408f0dd57ff5a4ada0223d93",
+      "encrypted": true
+    },
+    {
+      "fileName": "MZ3_30_TFT_v607_stock.bin",
+      "displayName": "MZ3 TFT v607 原厂恢复",
+      "kind": "tft",
+      "profiles": [
+        "MZ3 30",
+        "FZ330",
+        "Fz3 110",
+        "MzMAX 2025"
+      ],
+      "path": "FirmwareAssets/MZ3_30_TFT_v607_stock.bin",
+      "size": 4019008,
+      "sha256": "3b5a729d2f7977b278bd0588fa9f93934cd593255ccc00df68ff369f127c4034",
+      "encrypted": true
+    },
+    {
+      "fileName": "MZ3_30_original.bin",
+      "displayName": "MZ3 30 原厂恢复",
+      "kind": "dis",
+      "profiles": [
+        "MZ3 30"
+      ],
+      "path": "FirmwareAssets/MZ3_30_original.bin",
+      "size": 418104,
+      "sha256": "05ce8df3d7e987291254e627da1e5dcac31f27fdbb03bb125ce5d23c099cd1ac",
+      "encrypted": false
+    },
+    {
+      "fileName": "MZ3_30_speed.bin",
+      "displayName": "MZ3 30 速度显示",
+      "kind": "dis",
+      "profiles": [
+        "MZ3 30"
+      ],
+      "path": "FirmwareAssets/MZ3_30_speed.bin",
+      "size": 418104,
+      "sha256": "120cae28f60ea52fcf0f595800867916f84127822aebfc741eb09438649a6d24",
+      "encrypted": false
+    },
+    {
+      "fileName": "MZ3_30_speed_toggle.bin",
+      "displayName": "MZ3 30 可控速度显示",
+      "kind": "dis",
+      "profiles": [
+        "MZ3 30"
+      ],
+      "path": "FirmwareAssets/MZ3_30_speed_toggle.bin",
+      "size": 418160,
+      "sha256": "2525ee29e400560ed312f5c793b0e392b3385cfd13959441069f72be44a22919",
+      "encrypted": false
+    },
+    {
+      "fileName": "MZMIX25_speed.bin",
+      "displayName": "MZ MIX 25 速度显示",
+      "kind": "dis",
+      "profiles": [
+        "MZ MIX 25"
+      ],
+      "path": "FirmwareAssets/MZMIX25_speed.bin",
+      "size": 412736,
+      "sha256": "c0023c8fbddc0ad9cc258203511becc8228633adf437f8a322c0b1369bc519bc",
+      "encrypted": false
+    },
+    {
+      "fileName": "MZMIX25_stock.bin",
+      "displayName": "MZ MIX 25 原厂恢复",
+      "kind": "dis",
+      "profiles": [
+        "MZ MIX 25",
+        "MzMAX 2025"
+      ],
+      "path": "FirmwareAssets/MZMIX25_stock.bin",
+      "size": 412736,
+      "sha256": "10c06f9fb2fafeeefa9d6b5b5f2a23a571afa5b0392d961de9343c7299b835fe",
+      "encrypted": false
+    },
+    {
+      "fileName": "MZMAX2025_DIS_candidate.bin",
+      "displayName": "MZMAX2025 候选固件",
+      "kind": "dis",
+      "profiles": [
+        "MzMAX 2025"
+      ],
+      "path": "FirmwareAssets/MZMAX2025_DIS_candidate.bin",
+      "size": 412736,
+      "sha256": "1193810dc6e84fab9ebcdbff7bb91c771389c7f80ccad8a0d03e89953274480b",
+      "encrypted": false,
+      "note": "第三方候选；非完整解锁固件"
+    },
+    {
+      "fileName": "NZMIX_DIS_v314_displayv4.bin",
+      "displayName": "NZMIX displayv4",
+      "kind": "dis",
+      "profiles": [
+        "NZMIX"
+      ],
+      "path": "FirmwareAssets/NZMIX_DIS_v314_displayv4.bin",
+      "size": 102408,
+      "sha256": "d074a84e0ce663bb2f620964222ac7c4d69b177df6d53a136374b70f42503d67",
+      "encrypted": false,
+      "note": "第三方上传；格式及板卡兼容性未验证"
+    },
+    {
+      "fileName": "NZMIX_DIS_v318_stock.bin",
+      "displayName": "NZMIX 原厂包",
+      "kind": "dis",
+      "profiles": [
+        "NZMIX"
+      ],
+      "path": "FirmwareAssets/NZMIX_DIS_v318_stock.bin",
+      "size": 102408,
+      "sha256": "1e38af0528ecd3727ba160701afa93f089bee0ffbb3f7b97a86c382d15760cd5",
+      "encrypted": false,
+      "note": "第三方上传；格式及板卡兼容性未验证"
+    },
+    {
+      "fileName": "TFT_Z019CYX25E8C8297_v341_blueEncrypt.bin",
+      "displayName": "TFT Z019CYX25E8C8297 v341 原厂",
+      "kind": "tft",
+      "profiles": [
+        "MZMIX2024"
+      ],
+      "path": "FirmwareAssets/TFT_Z019CYX25E8C8297_v341_blueEncrypt.bin",
+      "size": 1791280,
+      "sha256": "6610f143cc2c11b0ede7815db923e775f0751aea42653995b7eb063c02583bfa",
+      "encrypted": true
+    },
+    {
+      "fileName": "TFT_Z019CYX25E8C8297_v341_power_panel_v17_blueEncrypt.bin",
+      "displayName": "MZMIX2024 TFT 电压·电流·功率 v17",
+      "kind": "tft",
+      "profiles": [
+        "MZMIX2024"
+      ],
+      "path": "FirmwareAssets/TFT_Z019CYX25E8C8297_v341_power_panel_v17_blueEncrypt.bin",
+      "size": 1796400,
+      "sha256": "5d0d1864988425474c3e712601915f7e7b07e0c43cdfce8267c58a31862a8310",
+      "encrypted": true,
+      "note": "模拟测试通过；实车通信与电流精度未验证"
+    },
+    {
+      "fileName": "tft_2.5.15_firmware.bin",
+      "displayName": "小米主题固件 · TFT v2.5.15",
+      "kind": "tft",
+      "profiles": [
+        "通用 TFT"
+      ],
+      "path": "FirmwareAssets/tft_2.5.15_firmware.bin",
+      "size": 4116326,
+      "sha256": "e4fe099ca788b1b90da9910602695ac3bbfdcb0723e3e00ea5c1bb0b50cc4be2",
+      "encrypted": false,
+      "note": "来自用户提供的 OTA 包，实际板卡兼容性仍需验证"
+    },
+    {
+      "fileName": "tft_2.5.15_firmware_stock.bin",
+      "displayName": "原厂原版固件 · TFT v2.5.15",
+      "kind": "tft",
+      "profiles": [
+        "通用 TFT"
+      ],
+      "path": "FirmwareAssets/tft_2.5.15_firmware_stock.bin",
+      "size": 4019008,
+      "sha256": "3b5a729d2f7977b278bd0588fa9f93934cd593255ccc00df68ff369f127c4034",
+      "encrypted": true,
+      "note": "用户提供的 E80C MK2 五寸 TFT 原厂加密包；与 MZ3 TFT v607 原厂包字节一致，需核实目标板卡兼容性"
+    },
+    {
+      "fileName": "tft_2.5.15_firmware_optimize.bin",
+      "displayName": "原厂优化固件 · TFT v2.5.15",
+      "kind": "tft",
+      "profiles": [
+        "通用 TFT"
+      ],
+      "path": "FirmwareAssets/tft_2.5.15_firmware_optimize.bin",
+      "size": 3996136,
+      "sha256": "fbb816184ee804225e8a60c8ae11f18fffca151487072ebf863ba11a29b1df46",
+      "encrypted": true,
+      "note": "用户提供的原厂包翻转优化版；TEA 校验与往返加密验证通过，实车兼容性未验证"
+    }
+  ]
+}
