@@ -1,0 +1,92 @@
+name: ios-unsigned-build
+
+# 在 GitHub macOS runner 上产出「未签名 .ipa」：Windows 上无法编译 iOS，这里只解决"能不能编出来"。
+# 安装到 iPhone 仍需侧载签名（Sideloadly / AltStore / TrollStore，取决于 iOS 版本）。
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-unsigned-build.yml"
+
+concurrency:
+  group: ios-unsigned
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain versions
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Crypto vectors test
+        working-directory: ios
+        run: |
+          swiftc -O Sources/NinebotWireless/NinebotCrypto.swift _tests/crypto_test.swift -o /tmp/cryptotest
+          /tmp/cryptotest _tests/crypto_vectors.json
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: |
+          xcodegen generate
+          ls -la NinebotWireless.xcodeproj
+
+      - name: Build (no signing)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project NinebotWireless.xcodeproj \
+            -scheme NinebotWireless \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            ENABLE_BITCODE=NO \
+            ONLY_ACTIVE_ARCH=NO \
+            MARKETING_VERSION="1.4" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            build | tee ../xcodebuild.log
+
+      - name: Package unsigned ipa
+        working-directory: ios
+        run: |
+          APP="build/Build/Products/Release-iphoneos/NinebotWireless.app"
+          test -d "$APP"
+          # 图标走 Info.plist 的 CFBundleIcons，不经 actool：把 png 摊到 bundle 根
+          # Info.plist 转 binary（车屏管家那份能装的包就是 binary plist）
+          cp assets/Assets.car "$APP/Assets.car"
+          cp assets/AppIcon60x60@2x.png "$APP/"
+          cp assets/AppIcon76x76@2x~ipad.png "$APP/"
+          plutil -convert binary1 "$APP/Info.plist"
+          plutil -p "$APP/Info.plist" | head -5
+          ls "$APP" | head -20
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out && zip -qry NinebotWireless-unsigned.ipa Payload
+          unzip -l NinebotWireless-unsigned.ipa | head -20
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/NinebotWireless.app/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/NinebotWireless.app/Info.plist
+          du -sh NinebotWireless-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: NinebotWireless-unsigned-ipa
+          path: |
+            ios/out/NinebotWireless-unsigned.ipa
+            xcodebuild.log
+          if-no-files-found: warn

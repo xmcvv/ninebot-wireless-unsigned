@@ -1,0 +1,33 @@
+name: NinebotWireless
+options:
+  bundleIdPrefix: com.ninebot
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+targets:
+  NinebotWireless:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/NinebotWireless
+        excludes:
+          - Info.plist
+          - NinebotWireless.entitlements
+      - path: Firmware
+        type: folder
+      - path: assets
+    scheme:
+      gatherCoverageData: false
+      environmentVariables: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.xmcv.nbwireless
+        MARKETING_VERSION: "1.4"
+        CURRENT_PROJECT_VERSION: "1"
+        INFOPLIST_FILE: Sources/NinebotWireless/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Sources/NinebotWireless/NinebotWireless.entitlements
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        DEVELOPMENT_TEAM: ""            # 填自己的 Apple Team ID 才能真机签名
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_BITCODE: NO
