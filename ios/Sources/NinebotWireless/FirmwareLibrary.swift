@@ -21,21 +21,32 @@ struct FirmwareItem: Identifiable {
 enum FirmwareLibrary {
 
     static let sourceRepo = "https://github.com/ampm801031-ux/ninebot-tft-miui-firmware"
-    static let sourceNote = "main @ 2026-12-14（第三方公开仓库，仅供学习研究）"
+    /// 固定提交，避免 main 分支更新后出现“大小/哈希不匹配”或资源未经复核就进入刷写页。
+    static let sourceCommit = "518a6785e287cf717c415a33e55f06a51ad643e9"
+    static let sourceNote = "commit 518a6785（第三方公开仓库，仅供学习研究；资源清单已核对）"
+    private static let rawBase = "https://raw.githubusercontent.com/ampm801031-ux/ninebot-tft-miui-firmware/\(sourceCommit)/"
 
     static let catalog: [FirmwareItem] = [
         FirmwareItem(id: "mios", title: "米系固件 · 新版",
                      note: "米系 UI 主题固件（A7 资源镜像已更新，含新主题素材）；D2X5+ZIP，走 16868 TFT 通道",
-                     url: "https://raw.githubusercontent.com/ampm801031-ux/ninebot-tft-miui-firmware/main/firmware/mios-tft.bin",
-                     fileName: "mios-tft.bin", bytes: 4148667, sha256: "f2471ddbf3ec1d0002fb4fb98cc435604a61a88194a6da3d67b40c86d693fbcc", isTheme: false),
+                     url: rawBase + "firmware/mios-tft.bin",
+                     fileName: "mios-tft.bin", bytes: 4160663, sha256: "8af82440cb71cc59cf2764ccf469d9bd1ccb012b08f8f982fdf74460511be638", isTheme: false),
         FirmwareItem(id: "tft2515", title: "米系固件 · 初版 2.5.15",
                      note: "初版米系仪表固件（2026-12-13 归档）；D2X5+ZIP，走 16868 TFT 通道",
-                     url: "https://raw.githubusercontent.com/ampm801031-ux/ninebot-tft-miui-firmware/main/tft_2.5.15_firmware.bin",
+                     url: rawBase + "tft_2.5.15_firmware.bin",
                      fileName: "tft_2.5.15_firmware.bin", bytes: 4116326, sha256: "e4fe099ca788b1b90da9910602695ac3bbfdcb0723e3e00ea5c1bb0b50cc4be2", isTheme: false),
         FirmwareItem(id: "eva", title: "EVA 战术蜂窝主题",
-                     note: "NTM1 主题资源包（本 App 只读解析并显示信息；上传必须用 Android miosflasher）",
-                     url: "https://raw.githubusercontent.com/ampm801031-ux/ninebot-tft-miui-firmware/main/themes/eva_system01.ntm",
-                     fileName: "eva_system01.ntm", bytes: 378200, sha256: "9f8514e656fe991c409927c51fdefe2426d081eb67505b90f378c0215477267a", isTheme: true)
+                     note: "NTM1 主题资源包（本 App 只读解析并显示信息；上传链路保持禁用）",
+                     url: rawBase + "themes/eva_system01.ntm",
+                     fileName: "eva_system01.ntm", bytes: 440768, sha256: "c89a392140ca7c2df33880700cb79c9874de580fbd9fc6a5f2cdd6d9e16000c7", isTheme: true),
+        FirmwareItem(id: "bmw_id8", title: "BMW ID8 主题",
+                     note: "NTM1 主题资源包；本 App 只读解析和缓存，不上传到仪表",
+                     url: rawBase + "themes/bmw_id8.ntm",
+                     fileName: "bmw_id8.ntm", bytes: 950664, sha256: "d0bfc31a0dbbd896e9b9138dab099427e02b62e765ee2d4c56b428e2db511f1a", isTheme: true),
+        FirmwareItem(id: "ktm_track_big", title: "KTM Track Big 主题",
+                     note: "NTM1 主题资源包；本 App 只读解析和缓存，不上传到仪表",
+                     url: rawBase + "themes/ktm_track_big.ntm",
+                     fileName: "ktm_track_big.ntm", bytes: 482000, sha256: "de5bf4ad90fb6c656d62e5077027c0d66138dc281a2187200bc4c33e960a2e05", isTheme: true)
     ]
 
     static func cacheDirectory() throws -> URL {

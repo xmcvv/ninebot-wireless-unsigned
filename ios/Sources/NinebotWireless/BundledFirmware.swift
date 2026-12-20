@@ -49,17 +49,17 @@ enum FirmwareBundle {
                         sha256: "7f2810f16761186f21523a213d3c5a3bdf3430c1408f0dd57ff5a4ada0223d93",
                         note: "D2X5 · tag 2.5.15 · 3 组 md5 全对"),
         BundledFirmware(id: "tft_mios", file: "mzmax_tft_mios.bin", name: "米系 UI 新版（含新主题）",
-                        kind: .tft, board: 0x23, bytes: 4148667,
-                        sha256: "f2471ddbf3ec1d0002fb4fb98cc435604a61a88194a6da3d67b40c86d693fbcc",
-                        note: "第三方 2.5.15；A7 资源镜像已换（内置新主题素材）"),
+                        kind: .tft, board: 0x23, bytes: 4160663,
+                        sha256: "8af82440cb71cc59cf2764ccf469d9bd1ccb012b08f8f982fdf74460511be638",
+                        note: "第三方 2.5.15；固定提交 518a6785，A7 资源镜像已更新"),
         BundledFirmware(id: "tft_2515", file: "mzmax_tft_2515.bin", name: "米系 UI 初版 2.5.15",
                         kind: .tft, board: 0x23, bytes: 4116326,
                         sha256: "e4fe099ca788b1b90da9910602695ac3bbfdcb0723e3e00ea5c1bb0b50cc4be2",
                         note: "第三方 2.5.15 初版"),
         BundledFirmware(id: "theme_eva", file: "mzmax_theme_eva.ntm", name: "EVA 战术蜂窝（皮肤包）",
-                        kind: .theme, board: nil, bytes: 378200,
-                        sha256: "9f8514e656fe991c409927c51fdefe2426d081eb67505b90f378c0215477267a",
-                        note: "NTM1 · id eva_system01；写背面资源片 /data/res/skins，需先整片备份"),
+                        kind: .theme, board: nil, bytes: 440768,
+                        sha256: "c89a392140ca7c2df33880700cb79c9874de580fbd9fc6a5f2cdd6d9e16000c7",
+                        note: "NTM1 · id eva_system01；仅解析展示，上传链路保持禁用")
     ]
 
     static func url(_ item: BundledFirmware) -> URL? {

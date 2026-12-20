@@ -395,10 +395,18 @@ final class AppModel: ObservableObject {
     func refreshBundled() {
         var s: [String: String] = [:]
         for it in FirmwareBundle.items {
-            if let u = FirmwareBundle.url(it), FileManager.default.fileExists(atPath: u.path) {
-                s[it.id] = "内置 ✓ \(it.bytes) B"
-            } else {
+            guard let u = FirmwareBundle.url(it), FileManager.default.fileExists(atPath: u.path) else {
                 s[it.id] = "❌ App 包里没有"
+                continue
+            }
+            do {
+                let d = try Data(contentsOf: u, options: .mappedIfSafe)
+                let h = PackageInspector.sha256(d).lowercased()
+                s[it.id] = h == it.sha256.lowercased()
+                    ? "内置 ✓ \(d.count) B"
+                    : "❌ 内置哈希不符（\(d.count) B），禁止刷写"
+            } catch {
+                s[it.id] = "❌ 内置文件读失败"
             }
         }
         DispatchQueue.main.async { self.bundledStatus = s }
@@ -820,8 +828,11 @@ struct ContentView: View {
                     TextField("res_id 如 0x25F", text: $m.themeRid).textFieldStyle(.roundedBorder)
                     TextField("res_ver 如 0x50F", text: $m.themeVer).textFieldStyle(.roundedBorder)
                 }.font(.footnote)
-                Button("上传主题包（会先 truncate 目标 .rfs，务必已备份背面片）") { m.uploadTheme() }
+                Button("主题上传已禁用（仅支持下载与只读解析）") { }
                     .buttonStyle(.bordered)
+                    .disabled(true)
+                Text("iOS 当前不向仪表发送 0x76/0x77/0x78/0x8B；这些帧未完成真机验证，避免半写损坏。")
+                    .font(.caption2).foregroundColor(.secondary)
                 Text(m.themeState).font(.caption2).foregroundColor(.secondary)
 
                 ProgressView(value: m.otaPct)
