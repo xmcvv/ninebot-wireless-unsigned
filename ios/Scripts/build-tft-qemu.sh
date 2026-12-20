@@ -161,8 +161,8 @@ build_backend() {
     --extra-cflags="-target $TARGET -isysroot $SDK -DTFT_EMBEDDED -I$PREFIX/include" \
     --extra-objcflags="-target $TARGET -isysroot $SDK" \
     --extra-ldflags="-target $TARGET -isysroot $SDK -L$PREFIX/lib" \
-    --without-default-features --disable-download --disable-docs --disable-tools \
-    --enable-pixman --enable-tcg "$interpreter" --enable-fdt=internal --disable-werror)
+    --without-default-features --disable-download --disable-docs --disable-tools --disable-python \
+        --enable-pixman --enable-tcg "$interpreter" --enable-fdt=internal --disable-werror)
   fi
   ninja -C "$build" -j "$JOBS" libNinebotTFTQEMU.dylib
   mkdir -p "$framework"
