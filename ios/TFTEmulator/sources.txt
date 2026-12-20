@@ -1,0 +1,7 @@
+bc9842a18898bfacb0ed1252c4febcc7e78fa139fd27fdc7a3e30d9d9356119b libffi-3.4.8.tar.gz libffi-3.4.8 https://github.com/libffi/libffi/releases/download/v3.4.8/libffi-3.4.8.tar.gz
+15fbc5aba6beee0b17aecb04602ae39432393aba1ebd8e39b7cabf7db883299f pcre2-10.46.tar.bz2 pcre2-10.46 https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.46/pcre2-10.46.tar.bz2
+d09c44ebc3bd5bee7021c79f922fe8fb2fb57f7320f55e97ff9914d2346a591c pixman-0.46.4.tar.gz pixman-0.46.4 https://www.cairographics.org/releases/pixman-0.46.4.tar.gz
+8a9ea10943c36fc117e253f80c91e477b673525ae45762942858aef57631bb90 glib-2.84.4.tar.xz glib-2.84.4 https://download.gnome.org/sources/glib/2.84/glib-2.84.4.tar.xz
+4ab5af85ec6124cb526a15c58bbc0877d241807e30855779808dbf9292d861aa proxy-libintl-33934de0.tar.gz proxy-libintl-33934de09af6a6627eb44e310a8079df009abdbb https://codeload.github.com/frida/proxy-libintl/tar.gz/33934de09af6a6627eb44e310a8079df009abdbb
+5a8289c7940dc77d3873c81a6c29ba3afe1446fc9d36e77fa1658cdbecb84b22 qemu-11.1.3.tar.xz qemu-11.1.3 https://download.qemu.org/qemu-11.1.3.tar.xz
+e115f987eec23a1ba25150a46ced1675de3716072d3b4905afb3a9cda0f007c7 dtc-b6910bec.tar.gz dtc-b6910bec11614980a21e46fbccc35934b671bd81 https://codeload.github.com/dgibson/dtc/tar.gz/b6910bec11614980a21e46fbccc35934b671bd81

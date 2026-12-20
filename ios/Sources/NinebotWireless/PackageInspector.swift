@@ -140,7 +140,7 @@ enum PackageInspector {
         return UInt32(b[o]) | (UInt32(b[o + 1]) << 8) | (UInt32(b[o + 2]) << 16) | (UInt32(b[o + 3]) << 24)
     }
 
-    // MARK: 主题包 .ntm（只读解析，不做上传——0x76 皮肤写入会 ftruncate，半写即残）
+    // MARK: 主题包 .ntm（只读体检；写入由受控 0x76/0x77/0x78/0x8B 链路负责）
     /// NTM1 布局（实测 `eva_system01.ntm`）：`0x00 "NTM1" | 0x04 flags | 0x06 LE16 ver | 0x08 LE32 size | 0x0C 16B 摘要 | 0x1C id(16B ascii) | 0x2C title(UTF-8)`
     static func describeNTM(_ url: URL) -> String {
         guard let d = try? Data(contentsOf: url, options: .mappedIfSafe) else { return "读不到文件" }
@@ -160,7 +160,7 @@ enum PackageInspector {
         }
         let title = String(bytes: titleBytes, encoding: .utf8) ?? "?"
         return "主题：\(title)（id=\(id)，容器版本 \(ver)，声明大小 \(declared) B，实际 \(b.count) B）\nsha256：\(sha256(d))\n"
-            + "⚠️ 主题上传不在本 App 范围内：0x76 文件通道会先截断目标 .rfs，半写会让皮肤残缺，需要整片离线回滚才救得回。\n"
-            + "请用 Android 的 miosflasher，或先做整片背面资源盘备份再考虑。"
+            + "上传前必须通过 NTM1/大小/res_id/res_ver 体检，并完成 BLE Encryption2 认证。\n"
+            + "写入严格采用 0x76→0x77（128 B）→0x78→0x8B，任一步无回帧或非零状态立即中止；真实仪表写入仍需单独验证。"
     }
 }

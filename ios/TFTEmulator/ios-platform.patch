@@ -1,0 +1,68 @@
+--- a/include/qemu/osdep.h
++++ b/include/qemu/osdep.h
+@@ -844,7 +844,7 @@
+  * Toggle write/execute on the pages marked MAP_JIT
+  * for the current thread.
+  */
+-#ifdef __APPLE__
++#if defined(__APPLE__) && !defined(TFT_EMBEDDED)
+ static inline void qemu_thread_jit_execute(void)
+ {
+     pthread_jit_write_protect_np(true);
+--- a/tcg/region.c
++++ b/tcg/region.c
+@@ -642,2 +642,2 @@
+-    if (!alloc_code_gen_buffer_anon(size, PROT_READ | PROT_WRITE,
+-                                    MAP_PRIVATE | MAP_ANONYMOUS, errp)) {
++    if (alloc_code_gen_buffer_anon(size, PROT_READ | PROT_WRITE,
++                                   MAP_PRIVATE | MAP_ANONYMOUS, errp) < 0) {
+@@ -676,2 +676,21 @@
+ }
++
++#ifdef TFT_EMBEDDED
++/* Reserve the actual split W^X cache before qemu_init, which otherwise
++ * treats a denied mapping as a fatal error for the entire application. */
++bool tft_jit_reserve(size_t size);
++bool tft_jit_reserve(size_t size)
++{
++    if (tcg_splitwx_diff) {
++        return region.total_size == size;
++    }
++    if (alloc_code_gen_buffer_splitwx_vmremap(size, NULL) < 0) {
++        region.start_aligned = NULL;
++        region.total_size = 0;
++        return false;
++    }
++    return true;
++}
++#endif
++
+ #endif /* CONFIG_DARWIN */
+@@ -683,2 +702,7 @@
+ # ifdef CONFIG_DARWIN
++#  ifdef TFT_EMBEDDED
++    if (tcg_splitwx_diff && region.total_size == size) {
++        return PROT_READ | PROT_WRITE;
++    }
++#  endif
+     return alloc_code_gen_buffer_splitwx_vmremap(size, errp);
+@@ -719,7 +743,7 @@
+      */
+     prot = PROT_NONE;
+     flags = MAP_PRIVATE | MAP_ANONYMOUS;
+-#ifdef CONFIG_DARWIN
++#if defined(CONFIG_DARWIN) && !defined(TFT_EMBEDDED)
+     /* Applicable to both iOS and macOS (Apple Silicon). */
+     if (!splitwx) {
+         flags |= MAP_JIT;
+--- a/block/file-posix.c
++++ b/block/file-posix.c
+@@ -50,4 +50,8 @@
++#if defined(__APPLE__) && !defined(HAVE_HOST_BLOCK_DEVICE)
++#include <sys/mount.h>
++#endif
++
+ #if defined(__APPLE__) && (__MACH__) && defined(HAVE_HOST_BLOCK_DEVICE)
+ #include <paths.h>
+ #include <sys/param.h>
+ #include <sys/mount.h>

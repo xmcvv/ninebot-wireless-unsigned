@@ -1,0 +1,68 @@
+diff --git a/configs/devices/arm-softmmu/tft.mak b/configs/devices/arm-softmmu/tft.mak
+new file mode 100644
+--- /dev/null
++++ b/configs/devices/arm-softmmu/tft.mak
+@@ -0,0 +1,2 @@
++CONFIG_BES2600=y
++CONFIG_ARM_GICV5=y
+diff --git a/hw/arm/Kconfig b/hw/arm/Kconfig
+--- a/hw/arm/Kconfig
++++ b/hw/arm/Kconfig
+@@ -1,3 +1,11 @@
++config BES2600
++    bool
++    depends on ARM && TCG
++    select A15MPCORE
++    select ARM_TIMER
++    select PL022
++    select UNIMP
++
+ config ARM_VIRT
+     bool
+     default y
+diff --git a/hw/arm/meson.build b/hw/arm/meson.build
+--- a/hw/arm/meson.build
++++ b/hw/arm/meson.build
+@@ -1,2 +1,3 @@
+ arm_common_ss = ss.source_set()
++arm_common_ss.add(when: 'CONFIG_BES2600', if_true: files('bes2600.c', 'tft_ap.c'))
+ arm_common_ss.add(when: 'CONFIG_ARM_VIRT', if_true: files('virt.c'))
+diff --git a/meson.build b/meson.build
+--- a/meson.build
++++ b/meson.build
+@@ -4441,5 +4441,16 @@
+     }]
+   endif
++
++  if 'CONFIG_BES2600' in config_target and target_name == 'arm'
++    shared_library('NinebotTFTQEMU', files('system/tft_qemu.c'),
++      objects: lib.extract_all_objects(recursive: true),
++      dependencies: arch_deps + [target_stubs],
++      c_args: c_args,
++      link_depends: [block_syms, qemu_syms],
++      link_args: link_args + ['-Wl,-exported_symbol,_tft_vm_*'],
++      build_by_default: false)
++  endif
++
+   foreach exe: execs
+     exe_name = exe['name']
+     if host_os == 'darwin'
+diff --git a/system/vl.c b/system/vl.c
+--- a/system/vl.c
++++ b/system/vl.c
+@@ -2705,2 +2705,4 @@
+     /* must be after terminal init, SDL library changes signal handlers */
++#ifndef TFT_EMBEDDED
+     os_setup_signal_handling();
++#endif
+diff --git a/system/runstate.c b/system/runstate.c
+--- a/system/runstate.c
++++ b/system/runstate.c
+@@ -954 +954,3 @@
++#ifndef TFT_EMBEDDED
+     os_set_line_buffering();
++#endif
+@@ -977 +979,3 @@
++#ifndef TFT_EMBEDDED
+     os_setup_early_signal_handling();
++#endif

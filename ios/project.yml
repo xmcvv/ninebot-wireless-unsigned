@@ -15,12 +15,20 @@ targets:
           - NinebotWireless.entitlements
       - path: Firmware
         type: folder
+      - path: Reference
+        type: folder
       - path: assets
+    dependencies:
+      - framework: Frameworks/NinebotTFTQEMU.framework
+        embed: true
+      - framework: Frameworks/NinebotTFTJIT.framework
+        embed: true
     scheme:
       gatherCoverageData: false
       environmentVariables: {}
     settings:
       base:
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
         PRODUCT_BUNDLE_IDENTIFIER: com.xmcv.nbwireless
         MARKETING_VERSION: "1.4"
         CURRENT_PROJECT_VERSION: "1"

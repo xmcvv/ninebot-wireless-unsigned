@@ -457,21 +457,27 @@ final class AppModel: ObservableObject {
                     })
     }
 
-    // MARK: 主题包上传（0x76/0x77/0x78/0x8B）
+    // MARK: 主题包上传（受控参考链路：0x76/0x77/0x78/0x8B）
     func uploadTheme() {
-        log("⛔ 已禁用主题写入：0x76/0x77/0x78/0x8B 未完成真机验证，且目标资源片半写可能导致皮肤损坏")
-        return
         guard let blob = currentBlob() else { log("先载入主题包（固件库 → EVA 战术蜂窝）"); return }
-        guard ble.isReady else { log("蓝牙未就绪"); return }
-        guard ble.authenticated else { log("未完成 Encryption2 认证：先输入 16 位 BLE 密码并点「认证」"); return }
-        guard let rid = UInt32(themeRid.replacingOccurrences(of: "0x", with: ""), radix: 16),
-              let ver = UInt16(themeVer.replacingOccurrences(of: "0x", with: ""), radix: 16) else {
-            log("res_id / res_ver 必须是十六进制（例：0x25F / 0x050F）")
+        guard ble.isReady else { log("蓝牙未就绪：先连接并等待通知通道"); return }
+        guard ble.authenticated else { log("未完成 Encryption2 认证：先认证后写入"); return }
+        let ridText = themeRid.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let verText = themeVer.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard let rid = UInt32(ridText.replacingOccurrences(of: "0x", with: ""), radix: 16),
+              let ver = UInt16(verText.replacingOccurrences(of: "0x", with: ""), radix: 16) else {
+            log("拒绝上传：res_id / res_ver 必须明确填写十六进制值（例：0x25F / 0x050F）")
+            return
+        }
+        do {
+            try ReferenceContract.validateTheme(blob, resID: rid, resVer: ver)
+        } catch {
+            log("拒绝上传：主题包体检失败，\(error.localizedDescription)")
             return
         }
         let opts = Flasher.ThemeOptions(resType: 0x03, resID: rid, resVer: ver)
-        log("主题上传（0x76/0x77/0x78/0x8B 未真机实测）：id=0x\(String(format: "%X", rid)) ver=0x\(String(format: "%X", ver))，\(blob.count) B")
-        themeState = "上传中…（未实测协议，任一步失败即中止）"
+        log("主题上传已通过前置校验：命令 0x76→0x77→0x78→0x8B，id=0x\(String(format: "%X", rid)) ver=0x\(String(format: "%X", ver))，\(blob.count) B")
+        themeState = "上传中…（严格按参考链路，任一步失败即中止）"
         Flasher.theme(data: blob, ble: ble, options: opts,
                       log: { self.log($0) },
                       progress: { i, t in
@@ -481,6 +487,11 @@ final class AppModel: ObservableObject {
                           DispatchQueue.main.async { self.themeState = (ok ? "✅ " : "❌ ") + msg }
                           self.log((ok ? "主题完成：" : "主题失败：") + msg)
                       })
+    }
+
+    var hasLoadedBlob: Bool {
+        blobLock.lock(); defer { blobLock.unlock() }
+        return otaBlob != nil
     }
 
     private func currentBlob() -> Data? {
@@ -493,7 +504,7 @@ final class AppModel: ObservableObject {
         guard let blob else { log("先选 OTA 包"); return }
         let info = PackageInspector.inspect(blob)
         guard info.isTftOta else {
-            log("拒绝烧写：包格式 \(info.kind)。16868 只接受 D2X5+ZIP 的 TFT OTA 包；DIS 包请走 BLE IAP（本 App 未实现）")
+            log("拒绝烧写：包格式 \(info.kind)。16868 只接受 D2X5+ZIP 的 TFT OTA 包；DIS 包请走 BLE IAP（板号 0x01）")
             return
         }
         guard ble.isReady, ble.authenticated else {
@@ -622,6 +633,7 @@ struct ContentView: View {
     @StateObject var m = AppModel()
     @State private var tab = 0
     @State private var showPicker = false
+    @State private var showQEMU = false
 
     var body: some View {
         NavigationView {
@@ -650,6 +662,7 @@ struct ContentView: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .navigationViewStyle(.stack)
+        .sheet(isPresented: $showQEMU) { NinebotQEMUView() }
     }
 
     // MARK: 配对
@@ -734,7 +747,9 @@ struct ContentView: View {
                 Text(FirmwareLibrary.sourceNote).font(.caption2).foregroundColor(.secondary)
                 Text("固件在 App 里只做「下载→SHA-256 校验→缓存」，不打包进 App；缓存位于 Documents/FirmwareCache。")
                     .font(.caption2).foregroundColor(.secondary)
-                Button("刷新缓存状态") { m.refreshLibrary() }.buttonStyle(.bordered)
+                Button("刷新内置状态") { m.refreshBundled() }.buttonStyle(.bordered)
+                Button("启动 BES2600 TFT QEMU（仅本机模拟）") { showQEMU = true }
+                    .buttonStyle(.borderedProminent)
 
                 ForEach(FirmwareLibrary.catalog) { item in
                     VStack(alignment: .leading, spacing: 4) {
@@ -761,7 +776,7 @@ struct ContentView: View {
                     Text(m.themeInfo).font(.system(.caption, design: .monospaced))
                 }
                 Text("说明：这两个 .bin 是 D2X5+ZIP 的 TFT OTA 包（包内 4 个 nuttx_* 镜像 + md5 一一对应），只能走 16868；"
-                     + "主题 .ntm 的上传本 App 不做（0x76 皮肤写半写即残，需整片离线回滚兜底）。")
+                     + "NTM1 主题包走受控 0x76→0x77→0x78→0x8B；QEMU 只读取 Out 目录做本机模拟。")
                     .font(.footnote).foregroundColor(.secondary)
             }
         }
@@ -828,10 +843,10 @@ struct ContentView: View {
                     TextField("res_id 如 0x25F", text: $m.themeRid).textFieldStyle(.roundedBorder)
                     TextField("res_ver 如 0x50F", text: $m.themeVer).textFieldStyle(.roundedBorder)
                 }.font(.footnote)
-                Button("主题上传已禁用（仅支持下载与只读解析）") { }
-                    .buttonStyle(.bordered)
-                    .disabled(true)
-                Text("iOS 当前不向仪表发送 0x76/0x77/0x78/0x8B；这些帧未完成真机验证，避免半写损坏。")
+                Button("③ 受控上传主题包") { m.uploadTheme() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!m.bleConnected || !m.bleAuthed || m.loadedKind != .theme || !m.hasLoadedBlob)
+                Text("仅允许 NTM1 + 声明大小一致的主题包；必须先连接、Encryption2 认证并明确填写 res_id/res_ver。按 0x76→0x77→0x78→0x8B，失败立即中止。")
                     .font(.caption2).foregroundColor(.secondary)
                 Text(m.themeState).font(.caption2).foregroundColor(.secondary)
 
