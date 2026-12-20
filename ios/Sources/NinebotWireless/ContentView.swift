@@ -459,8 +459,6 @@ final class AppModel: ObservableObject {
 
     // MARK: 主题包上传（0x76/0x77/0x78/0x8B）
     func uploadTheme() {
-        log("⛔ 已禁用主题写入：0x76/0x77/0x78/0x8B 未完成真机验证，且目标资源片半写可能导致皮肤损坏")
-        return
         guard let blob = currentBlob() else { log("先载入主题包（固件库 → EVA 战术蜂窝）"); return }
         guard ble.isReady else { log("蓝牙未就绪"); return }
         guard ble.authenticated else { log("未完成 Encryption2 认证：先输入 16 位 BLE 密码并点「认证」"); return }
@@ -828,10 +826,10 @@ struct ContentView: View {
                     TextField("res_id 如 0x25F", text: $m.themeRid).textFieldStyle(.roundedBorder)
                     TextField("res_ver 如 0x50F", text: $m.themeVer).textFieldStyle(.roundedBorder)
                 }.font(.footnote)
-                Button("主题上传已禁用（仅支持下载与只读解析）") { }
-                    .buttonStyle(.bordered)
-                    .disabled(true)
-                Text("iOS 当前不向仪表发送 0x76/0x77/0x78/0x8B；这些帧未完成真机验证，避免半写损坏。")
+                Button("上传主题包（0x76→0x77→0x78→0x8B）") { m.uploadTheme() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!m.linkReady || !m.bleAuthed || m.loadedKind != .theme)
+                Text("上传前必须完成 BLE 连接和 Encryption2 认证；0x76 或任一 0x77/0x78/0x8B 失败会立即停止。")
                     .font(.caption2).foregroundColor(.secondary)
                 Text(m.themeState).font(.caption2).foregroundColor(.secondary)
 

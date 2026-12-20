@@ -140,7 +140,7 @@ enum PackageInspector {
         return UInt32(b[o]) | (UInt32(b[o + 1]) << 8) | (UInt32(b[o + 2]) << 16) | (UInt32(b[o + 3]) << 24)
     }
 
-    // MARK: 主题包 .ntm（只读解析，不做上传——0x76 皮肤写入会 ftruncate，半写即残）
+    // MARK: 主题包 .ntm（解析 NTM1 容器；上传由 Flasher 负责）
     /// NTM1 布局（实测 `eva_system01.ntm`）：`0x00 "NTM1" | 0x04 flags | 0x06 LE16 ver | 0x08 LE32 size | 0x0C 16B 摘要 | 0x1C id(16B ascii) | 0x2C title(UTF-8)`
     static func describeNTM(_ url: URL) -> String {
         guard let d = try? Data(contentsOf: url, options: .mappedIfSafe) else { return "读不到文件" }
@@ -160,7 +160,7 @@ enum PackageInspector {
         }
         let title = String(bytes: titleBytes, encoding: .utf8) ?? "?"
         return "主题：\(title)（id=\(id)，容器版本 \(ver)，声明大小 \(declared) B，实际 \(b.count) B）\nsha256：\(sha256(d))\n"
-            + "⚠️ 主题上传不在本 App 范围内：0x76 文件通道会先截断目标 .rfs，半写会让皮肤残缺，需要整片离线回滚才救得回。\n"
-            + "请用 Android 的 miosflasher，或先做整片背面资源盘备份再考虑。"
+            + "上传链路：0x76 文件信息 → 0x77 分包 → 0x78 校验 → 0x8B 应用；任一步无应答或非零状态都会停止。\n"
+            + "res_id/res_ver 仍需与仪表资源表匹配；首次使用应保留背面资源片备份。"
     }
 }

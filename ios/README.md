@@ -84,7 +84,7 @@ open NinebotWireless.xcodeproj     # 选自己的 Team，插真机 Run
 
 - 烧写改成**两步确认**（① 准备看体检 → ② 确认才发 BEGIN）；
 - 只有 `D2X5 + ZIP` 的 TFT OTA 包允许进 16868，其它格式直接拒绝；
-- 主题 `.ntm` 只显示元信息，不做 `0x76` 皮肤写（半写即残、BLE 无法回滚）。
+- 主题 `.ntm` 解析元信息后可走 `0x76/0x77/0x78/0x8B` 上传；逐步等待回帧，失败即停止。
 
 ## 在 GitHub 上编出未签名 IPA（Windows 无 Xcode 时的唯一路径）
 
@@ -130,7 +130,7 @@ gh run download <RUN_ID> -D dl      # 取 NinebotWireless-unsigned.ipa
 
 - `mzmax_dis_*.bin`（412,736 B）与 `mzmax_tft_v607_*.bin` 是 **Ninebot TEA 外层加密的官方资产**（头 `0119b587…` / `a2b579c7…`），与 NinebotDebug/官方 App 用的 asset 同 sha256；只能走 **BLE IAP**（发送原始 asset，由设备侧处理）。
 - `mzmax_tft_mios.bin` / `mzmax_tft_2515.bin` 是明文 `D2X5 + ZIP@0x80`，可走 **WiFi 16868**；`PackageInspector.isTftOta` 只对这类放行。
-- 主题 `mzmax_theme_eva.ntm` 仅解析/展示；上传链路（0x76/0x77/0x78/0x8B）未真机验证。
+- 主题 `mzmax_theme_eva.ntm` 支持解析、缓存和上传；上传链路按上位机工具实现，当前仍需在目标仪表上做受控验证。
 
 ### 本轮验证边界
 
