@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -25,8 +25,21 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install XcodeGen and QEMU build tools
+        run: brew install xcodegen meson ninja cmake pkgconf python
+
+      - name: Build verified BES2600 QEMU frameworks
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          export TFT_QEMU_BUILD_ROOT="$RUNNER_TEMP/tft-qemu"
+          export TFT_QEMU_JOBS=3
+          bash Scripts/build-tft-qemu.sh iphoneos arm64
+          mkdir -p Frameworks
+          cp -R "$TFT_QEMU_BUILD_ROOT/iphoneos-arm64/NinebotTFTQEMU.framework" Frameworks/
+          cp -R "$TFT_QEMU_BUILD_ROOT/iphoneos-arm64/NinebotTFTJIT.framework" Frameworks/
+          test -s Frameworks/NinebotTFTQEMU.framework/NinebotTFTQEMU
+          test -s Frameworks/NinebotTFTJIT.framework/NinebotTFTJIT
 
       - name: Crypto vectors test
         working-directory: ios
